@@ -133,6 +133,7 @@ User deposits / withdraws
 ---
 
 ## Repo structure
+```
 yield-agent-vault/
 ├── contracts/
 │   ├── src/
@@ -165,9 +166,8 @@ yield-agent-vault/
         ├── RainbowKit + wagmi wallet connection
         ├── Deposit / withdraw / vault-state UI
         └── Deployed on Vercel
+```
 
-
----
 
 ## Deployed contracts (Sepolia)
 
