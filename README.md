@@ -70,46 +70,49 @@ so the system's behavior is inspectable, not a black box.
 ---
 
 ## System design
+```
 User deposits / withdraws
-                                |
-                                v
-                +---------------------------------+
-                |     Vault.sol (ERC-4626)         |
-                |  AccessControl, ReentrancyGuard  |
-                |  Strategy whitelist + timelock   |
-                +---------------------------------+
-                      |                    |
-                      v                    v
-          +--------------------+  +----------------------+
-          |   AaveAdapter      |  |   CompoundAdapter     |
-          | IStrategyAdapter   |  |  IStrategyAdapter     |
-          +--------------------+  +----------------------+
-                      |                    |
-                      v                    v
-                Aave Pool             Compound Comet
-             (or mock pool)          (or mock pool)
+         |
+         v
++----------------------------------------+
+|            Vault.sol (ERC-4626)         |
+|  AccessControl, ReentrancyGuard         |
+|  Strategy whitelist + timelock          |
++----------------------------------------+
+         |                    |
+         v                    v
++------------------+  +------------------+
+|   AaveAdapter     |  | CompoundAdapter  |
+|  IStrategyAdapter  |  | IStrategyAdapter |
++------------------+  +------------------+
+         |                    |
+         v                    v
+   Aave Pool            Compound Comet
+  (or mock pool)         (or mock pool)
 
-                 ^ rebalance() -- gated by AGENT_ROLE
-                 |    (whitelist-only destinations)
-                 |
-    +--------------------------------------+
-    |     Off-chain agent (Node.js/TS)      |
-    |  1. Poll currentAPY() on both adapters|
-    |  2. Threshold check                   |
-    |  3. If flagged -> ask Gemini:          |
-    |     "does this spike look real?"      |
-    |  4. Only execute if both layers agree |
-    |  5. Log full reasoning to disk         |
-    +--------------------------------------+
 
-    +--------------------------------------+
-    |   Frontend (planned)                  |
-    |   Next.js + RainbowKit + wagmi         |
-    |   Deployed on Vercel                   |
-    |   Reads Vault state, submits deposit/  |
-    |   withdraw transactions via wallet      |
-    +--------------------------------------+
+          ^  rebalance() -- gated by AGENT_ROLE
+          |  (whitelist-only destinations)
+          |
++------------------------------------------+
+|   Off-chain agent (Node.js/TS)            |
+|   1. Poll currentAPY() on both adapters   |
+|   2. Threshold check                      |
+|   3. If flagged -> ask Gemini:            |
+|      "does this spike look real?"         |
+|   4. Only execute if both layers agree    |
+|   5. Log full reasoning to disk           |
++------------------------------------------+
 
+
++------------------------------------------+
+|   Frontend (planned)                      |
+|   Next.js + RainbowKit + wagmi            |
+|   Deployed on Vercel                      |
+|   Reads Vault state, submits deposit/     |
+|   withdraw transactions via wallet        |
++------------------------------------------+
+```
 
 ### Security model
 
