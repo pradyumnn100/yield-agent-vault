@@ -135,32 +135,36 @@ User deposits / withdraws
 ## Repo structure
 yield-agent-vault/
 ├── contracts/
-│ ├── src/
-│ │ ├── Vault.sol ERC-4626 vault, AccessControl, fees, timelock
-│ │ ├── AaveAdapter.sol IStrategyAdapter impl for Aave V3
-│ │ ├── CompoundAdapter.sol IStrategyAdapter impl for Compound III
-│ │ ├── IStrategyAdapter.sol Shared interface -- keeps Vault protocol-agnostic
-│ │ ├── IPool.sol / IComet.sol Minimal local interfaces (no external dep tree)
-│ ├── test/
-│ │ ├── VaultAaveMock.t.sol Deposit/yield/withdraw against a mock Aave pool
-│ │ ├── VaultRebalance.t.sol Manual rebalance + timelock enforcement
-│ │ ├── VaultFee.t.sol Withdrawal fee split correctness
-│ │ ├── VaultInvariant.t.sol Fuzzed invariants (128k+ randomized calls)
-│ │ ├── VaultAaveFork.t.sol Fork test against live Sepolia Aave
-│ │ └── mocks/ MockAavePool, MockCompoundPool
-│ └── script/
-│ └── DeployPhase3.s.sol Full deployment script
+│   ├── src/
+│   │   ├── Vault.sol              # ERC-4626 vault, AccessControl, fees, timelock
+│   │   ├── AaveAdapter.sol        # IStrategyAdapter impl for Aave V3
+│   │   ├── CompoundAdapter.sol    # IStrategyAdapter impl for Compound III
+│   │   ├── IStrategyAdapter.sol   # Shared interface -- keeps Vault protocol-agnostic
+│   │   └── IPool.sol / IComet.sol # Minimal local interfaces (no external dep tree)
+│   ├── test/
+│   │   ├── VaultAaveMock.t.sol    # Deposit/yield/withdraw against a mock Aave pool
+│   │   ├── VaultRebalance.t.sol   # Manual rebalance + timelock enforcement
+│   │   ├── VaultFee.t.sol         # Withdrawal fee split correctness
+│   │   ├── VaultInvariant.t.sol   # Fuzzed invariants (128k+ randomized calls)
+│   │   └── VaultAaveFork.t.sol    # Fork test against live Sepolia Aave
+│   ├── mocks/
+│   │   ├── MockAavePool.sol
+│   │   └── MockCompoundPool.sol
+│   └── script/
+│       └── DeployPhase3.s.sol     # Full deployment script
+│
 ├── agent/
-│ ├── src/
-│ │ ├── rebalanceAgent.ts Polling loop: read APY -> threshold -> LLM -> execute
-│ │ ├── riskAssessor.ts Gemini-based risk judgment
-│ │ └── abi.ts Minimal ABI fragments
-│ └── logs/ Structured JSONL decision log (gitignored)
+│   ├── src/
+│   │   ├── rebalanceAgent.ts      # Polling loop: read APY -> threshold -> LLM -> execute
+│   │   ├── riskAssessor.ts        # Gemini-based risk judgment
+│   │   └── abi.ts                 # Minimal ABI fragments
+│   └── logs/                      # Structured JSONL decision log (gitignored)
+│
 └── frontend/ (planned)
-├── Next.js app
-├── RainbowKit + wagmi wallet connection
-├── Deposit / withdraw / vault-state UI
-└── Deployed on Vercel
+    └── Next.js app
+        ├── RainbowKit + wagmi wallet connection
+        ├── Deposit / withdraw / vault-state UI
+        └── Deployed on Vercel
 
 
 ---
