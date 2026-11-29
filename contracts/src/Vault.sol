@@ -131,7 +131,7 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard {
 
         uint256 grossAssets = _grossUpForFee(assets);
         shares = super.previewWithdraw(grossAssets);
-        _withdraw(_msgSender(), receiver, owner, grossAssets, shares);
+        _executeWithdrawal(_msgSender(), receiver, owner, grossAssets, assets, shares);
     }
 
     function redeem(uint256 shares, address receiver, address owner)
@@ -145,7 +145,7 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard {
 
         uint256 grossAssets = super.previewRedeem(shares);
         assets = grossAssets - _feeOn(grossAssets);
-        _withdraw(_msgSender(), receiver, owner, grossAssets, shares);
+        _executeWithdrawal(_msgSender(), receiver, owner, grossAssets, assets, shares);
     }
 
     function previewWithdraw(uint256 assets) public view override returns (uint256) {
@@ -173,9 +173,20 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard {
         internal
         override
     {
+        _executeWithdrawal(caller, receiver, owner, assets, assets - _feeOn(assets), shares);
+    }
+
+    function _executeWithdrawal(
+        address caller,
+        address receiver,
+        address owner,
+        uint256 grossAssets,
+        uint256 netAssets,
+        uint256 shares
+    ) private {
         uint256 idleAssets = IERC20(asset()).balanceOf(address(this));
-        if (assets > idleAssets) {
-            activeStrategy.withdraw(assets - idleAssets);
+        if (grossAssets > idleAssets) {
+            activeStrategy.withdraw(grossAssets - idleAssets);
         }
 
         if (caller != owner) {
@@ -183,8 +194,7 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard {
         }
         _burn(owner, shares);
 
-        uint256 fee = _feeOn(assets);
-        uint256 netAssets = assets - fee;
+        uint256 fee = grossAssets - netAssets;
 
         IERC20(asset()).safeTransfer(receiver, netAssets);
 

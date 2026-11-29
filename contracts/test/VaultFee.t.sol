@@ -96,4 +96,17 @@ contract VaultFeeTest is Test {
         vm.expectRevert("fee collector not set");
         freshVault.setWithdrawalFee(50);
     }
+
+    function testWithdrawTransfersExactlyRequestedAmountAtSmallScale() public {
+        vm.startPrank(user);
+        dai.approve(address(vault), 10_000);
+        vault.deposit(10_000, user);
+
+        uint256 before = dai.balanceOf(user);
+        vault.withdraw(1, user, user);
+        vm.stopPrank();
+
+        assertEq(dai.balanceOf(user) - before, 1);
+        assertEq(dai.balanceOf(feeCollector), 1);
+    }
 }
