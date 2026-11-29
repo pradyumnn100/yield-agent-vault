@@ -1,2 +1,9 @@
-export const VAULT_ADDRESS = "0xE3E4de3aE11e930beF66185a62879574FF9Bc224" as const;
-export const DAI_ADDRESS = "0x0ffb3A169dBB6a3DC1E9d819c838D2a2A3235191" as const;
+import { getAddress } from "viem";
+
+function configuredAddress(value: string | undefined): `0x${string}` | undefined {
+  if (!value) return undefined;
+  return getAddress(value);
+}
+
+export const VAULT_ADDRESS = configuredAddress(process.env.NEXT_PUBLIC_VAULT_ADDRESS);
+export const DAI_ADDRESS = configuredAddress(process.env.NEXT_PUBLIC_DAI_ADDRESS);
