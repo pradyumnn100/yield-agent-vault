@@ -5,6 +5,7 @@ This is a [RainbowKit](https://rainbowkit.com) + [wagmi](https://wagmi.sh) + [Ne
 First, run the development server:
 
 ```bash
+cd frontend
 npm run dev
 ```
 
@@ -14,6 +15,9 @@ For the vault page, configure `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`,
 `NEXT_PUBLIC_VAULT_ADDRESS`, and `NEXT_PUBLIC_DAI_ADDRESS` in `.env.local`.
 Use Sepolia testnet addresses only; the existing deployed contracts are testnet
 contracts and have not had the current source changes deployed.
+
+The dashboard has Vault and Portfolio views, amount-specific deposit and
+withdraw actions, exact DAI approval, a max amount button, and redeem-all.
 
 You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
 

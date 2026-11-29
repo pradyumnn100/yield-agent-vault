@@ -1,10 +1,14 @@
-import { VaultCard } from "../../components/VaultCard";
+import Head from "next/head";
+import { VaultDashboard } from "../../components/VaultDashboard";
 
 export default function Home() {
   return (
-    <div style={{ padding: 40 }}>
-      <h1>Yield Vault</h1>
-      <VaultCard />
-    </div>
+    <>
+      <Head>
+        <title>Yield Vault | Sepolia</title>
+        <meta name="description" content="Manage your DAI testnet vault position." />
+      </Head>
+      <VaultDashboard />
+    </>
   );
 }
