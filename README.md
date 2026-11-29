@@ -61,11 +61,11 @@ so the system's behavior is inspectable, not a black box.
 | Off-chain agent | Node.js, TypeScript, ethers.js v6 |
 | LLM risk layer | Google Gemini (`gemini-3.6-flash`) via `@google/genai` |
 | Testing | Foundry (unit, fork, invariant/fuzz tests), Slither static analysis |
-| Frontend *(planned)* | Next.js, RainbowKit + wagmi + viem for wallet connection and vault interaction |
+| Frontend | Next.js, RainbowKit + wagmi + viem for Sepolia wallet connection and vault interaction |
 | Deployment *(planned)* | Vercel (frontend), Sepolia/mainnet/L2 (contracts) |
 | Automation *(planned)* | Chainlink Automation or Gelato, replacing the local polling loop |
 
-> Frontend and decentralized-trigger rows are planned, not yet built — listed to show the intended full-stack shape of the project.
+> The frontend is a Sepolia-only prototype. A decentralized trigger and production deployment remain planned.
 
 ---
 
@@ -103,7 +103,7 @@ User deposits / withdraws
     +--------------------------------------+
 
     +--------------------------------------+
-    |   Frontend (planned)                  |
+    |   Frontend (Sepolia prototype)        |
     |   Next.js + RainbowKit + wagmi         |
     |   Deployed on Vercel                   |
     |   Reads Vault state, submits deposit/  |
@@ -121,8 +121,8 @@ User deposits / withdraws
 - **New strategies are timelocked.** `proposeStrategy()` starts a 1-hour
   clock; `approveStrategy()` only succeeds after it elapses — a visible
   reaction window even against a compromised admin key.
-- **Reentrancy guarded.** `rebalance()` is `nonReentrant`, since it makes an
-  external call (`activeStrategy.withdraw`) before updating strategy state.
+- **Reentrancy guarded.** Deposits, mints, withdrawals, redemptions, and
+  rebalances are `nonReentrant` because they call token or strategy contracts.
 - **The LLM is a gate, not a decision-maker.** It can only approve or veto a
   move the heuristic already flagged — it never chooses a destination or
   invents an action. An unparseable or failed LLM response defaults to
@@ -146,10 +146,11 @@ yield-agent-vault/
 │ │ ├── VaultRebalance.t.sol Manual rebalance + timelock enforcement
 │ │ ├── VaultFee.t.sol Withdrawal fee split correctness
 │ │ ├── VaultInvariant.t.sol Fuzzed invariants (128k+ randomized calls)
-│ │ ├── VaultAaveFork.t.sol Fork test against live Sepolia Aave
+│ │ ├── VaultAaveLocalMock.t.sol Local mock-pool deposit/withdraw test
 │ │ └── mocks/ MockAavePool, MockCompoundPool
 │ └── script/
-│ └── DeployPhase3.s.sol Full deployment script
+│ ├── DeployPhase3.s.sol Deploys and proposes strategies
+│ └── ApproveStrategies.s.sol Approves them after the one-hour delay
 ├── agent/
 │ ├── src/
 │ │ ├── rebalanceAgent.ts Polling loop: read APY -> threshold -> LLM -> execute
@@ -174,7 +175,7 @@ yield-agent-vault/
 | CompoundAdapter | `0xcC72b49CC5a26296d266dD68D273eDE63F5e298a` |
 | Mock DAI | `0x0ffb3A169dBB6a3DC1E9d819c838D2a2A3235191` |
 
-> The live deployment predates the timelock/reentrancy-guard hardening pass. Current `Vault.sol` source includes those changes; the deployed contract does not yet — redeploying to sync them is a known follow-up.
+> The listed Sepolia deployment predates the current source changes. Do not use it as evidence that the current protections are deployed.
 
 ## Verified, working end to end
 
@@ -184,6 +185,7 @@ yield-agent-vault/
 - [x] LLM correctly **approved** a gradual, credible yield increase (950→1000 bps, confidence 0.9)
 - [x] LLM correctly **vetoed** an extreme, suspicious spike (900→5000 bps, confidence 0.9) — heuristic threshold was met, LLM still blocked execution
 - [x] Withdrawal fee splits exactly (`feeCollected + userReceived == assets`)
+- [x] Withdrawal previews and maximums account for fees; idle assets remain included in vault accounting
 - [x] Invariant fuzzing: 128,000+ randomized deposit/withdraw calls, share value never collapsed
 - [x] Slither pass reviewed; real findings fixed; library/style findings documented as intentionally unchanged
 
@@ -196,6 +198,9 @@ forge install
 forge build
 forge test -vv
 ```
+`DeployPhase3.s.sol` proposes both strategies during deployment. Wait at least
+one hour, then run `ApproveStrategies.s.sol` with the deployed vault and adapter
+addresses configured in the local Foundry environment before enabling the agent.
 `contracts/.env`:
 SEPOLIA_RPC_URL=your_sepolia_rpc_url
 DEPLOYER_PRIVATE_KEY=your_deployer_wallet_private_key
@@ -219,8 +224,10 @@ DAI_ADDRESS=0x0ffb3A169dBB6a3DC1E9d819c838D2a2A3235191
 POLL_INTERVAL_MS=60000
 
 
-### Frontend (planned)
-A Next.js app using RainbowKit and wagmi for wallet connection, letting users deposit/withdraw directly and view live vault state without a terminal. Deployment target: Vercel.
+### Frontend
+Configure `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`, `NEXT_PUBLIC_VAULT_ADDRESS`,
+and `NEXT_PUBLIC_DAI_ADDRESS` in `frontend/.env.local`, then run `npm run dev`.
+The page is Sepolia-only and uses the public Sepolia RPC endpoint by default.
 
 ---
 
@@ -231,7 +238,7 @@ A Next.js app using RainbowKit and wagmi for wallet connection, letting users de
 | Yield data | `currentAPY()` is a manually-settable mock | Real on-chain interest rate reads |
 | Audit | Slither + manual review only | A paid third-party audit |
 | Trigger | Local Node.js process | Chainlink Automation or Gelato |
-| Frontend | None yet | Next.js + RainbowKit + wagmi on Vercel |
+| Frontend | Sepolia prototype | Production wallet and contract configuration, UX review, and Vercel deployment |
 | Deployment | Sepolia testnet, mock pools | Mainnet/L2, real Aave/Compound |
 | Fee model | Flat withdrawal fee only | Performance fee (high-water mark) |
 | Circuit breakers | None yet | Pause, max-slippage, max-rebalance-size limits |
@@ -243,7 +250,7 @@ A Next.js app using RainbowKit and wagmi for wallet connection, letting users de
 - Yield data is simulated, not read from live protocol state
 - Agent stops running when its process exits (no decentralized keeper yet)
 - Fee is flat-rate only, no performance-fee logic
-- No frontend yet — all interaction via Foundry scripts, `cast`, and the agent CLI
+- Frontend supports Sepolia only; it is not configured for production networks
 
 ## License
 MIT
