@@ -1,8 +1,9 @@
 import { GoogleGenAI } from "@google/genai";
 
 export interface RiskAssessment {
-  trust: boolean;
+  recommendation: "GOOD_TRADE" | "BAD_TRADE";
   confidence: number;
+  riskScore: number;
   reasoning: string;
 }
 
@@ -14,19 +15,35 @@ export function parseRiskAssessment(raw: string): RiskAssessment {
 
     const value = parsed as Record<string, unknown>;
     if (
-      typeof value.trust !== "boolean" ||
+      (value.recommendation !== "GOOD_TRADE" && value.recommendation !== "BAD_TRADE") ||
       typeof value.confidence !== "number" ||
       !Number.isFinite(value.confidence) ||
       value.confidence < 0 ||
       value.confidence > 1 ||
-      typeof value.reasoning !== "string"
+      typeof value.riskScore !== "number" ||
+      !Number.isFinite(value.riskScore) ||
+      value.riskScore < 0 ||
+      value.riskScore > 100 ||
+      typeof value.reasoning !== "string" ||
+      value.reasoning.trim().length === 0 ||
+      value.reasoning.length > 500
     ) {
       throw new Error("response fields have invalid types or values");
     }
 
-    return { trust: value.trust, confidence: value.confidence, reasoning: value.reasoning };
+    return {
+      recommendation: value.recommendation,
+      confidence: value.confidence,
+      riskScore: value.riskScore,
+      reasoning: value.reasoning.trim(),
+    };
   } catch {
-    return { trust: false, confidence: 0, reasoning: "Risk assessment response was invalid" };
+    return {
+      recommendation: "BAD_TRADE",
+      confidence: 0,
+      riskScore: 100,
+      reasoning: "Trade assessment response was invalid",
+    };
   }
 }
 
@@ -51,7 +68,7 @@ export async function assessRebalanceRisk(
     .map((h) => `${h.timestamp}: Aave=${h.aaveAPY}, Compound=${h.compoundAPY}`)
     .join("\n");
 
-  const prompt = `You are a risk-assessment layer for a DeFi yield-rebalancing agent. Your ONLY job is to judge whether a proposed move looks trustworthy — you do not decide whether to move, only whether the yield signal looks credible. A separate system has already determined the candidate beats the current position by a meaningful margin; your job is purely to catch red flags.
+  const prompt = `You are the trade-quality and risk analyst for a DeFi yield-rebalancing agent. Decide whether moving from the current strategy to the candidate is a GOOD_TRADE or BAD_TRADE. Do not assume higher displayed APY means higher realized profit, and do not promise returns.
 
 Current position: ${currentName} at ${currentAPY} bps
 Candidate: ${candidateName} at ${candidateAPY} bps
@@ -59,10 +76,10 @@ Candidate: ${candidateName} at ${candidateAPY} bps
 Recent APY history (most recent last):
 ${historyText || "No history yet (first cycle)"}
 
-Consider: a sudden large jump with no gradual prior trend often signals a temporary incentive program about to end, or a data anomaly, rather than durable yield. A gradual, sustained increase is more trustworthy than an isolated spike.
+Evaluate the APY advantage in basis points, how long it has persisted, the direction and volatility of both strategies in the supplied history, whether the advantage is a one-sample spike, and whether the expected benefit appears meaningful after operational/gas costs. Treat missing history as uncertainty, not proof of safety. A sudden jump or unstable advantage should raise risk. When evidence is weak, recommend BAD_TRADE. Keep the explanation specific to the supplied data; do not invent protocol facts.
 
 Respond with ONLY valid JSON, no other text, in exactly this shape:
-{"trust": boolean, "confidence": number between 0 and 1, "reasoning": "one to two sentences"}`;
+{"recommendation":"GOOD_TRADE"|"BAD_TRADE","confidence":number between 0 and 1,"riskScore":integer from 0 (low risk) to 100 (high risk),"reasoning":"one to two concise sentences"}`;
 
   const interaction = await ai.interactions.create({
     model: "gemini-3.6-flash",

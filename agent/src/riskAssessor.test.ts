@@ -3,23 +3,31 @@ import { test } from "node:test";
 import { parseRiskAssessment } from "./riskAssessor";
 
 test("accepts a correctly typed risk assessment", () => {
-  assert.deepEqual(parseRiskAssessment('{"trust":true,"confidence":0.8,"reasoning":"Stable signal"}'), {
-    trust: true,
+  assert.deepEqual(parseRiskAssessment('{"recommendation":"GOOD_TRADE","confidence":0.8,"riskScore":18,"reasoning":"Stable signal"}'), {
+    recommendation: "GOOD_TRADE",
     confidence: 0.8,
+    riskScore: 18,
     reasoning: "Stable signal",
   });
 });
 
-test("rejects string trust values instead of coercing them to true", () => {
-  assert.equal(parseRiskAssessment('{"trust":"false","confidence":1,"reasoning":"bad"}').trust, false);
+test("rejects invalid recommendations instead of coercing them", () => {
+  assert.equal(parseRiskAssessment('{"recommendation":"true","confidence":1,"riskScore":0,"reasoning":"bad"}').recommendation, "BAD_TRADE");
 });
 
-test("rejects non-finite and out-of-range confidence", () => {
-  assert.equal(parseRiskAssessment('{"trust":true,"confidence":2,"reasoning":"bad"}').trust, false);
-  assert.equal(parseRiskAssessment('{"trust":true,"confidence":null,"reasoning":"bad"}').trust, false);
+test("rejects invalid confidence and risk scores", () => {
+  assert.equal(parseRiskAssessment('{"recommendation":"GOOD_TRADE","confidence":2,"riskScore":0,"reasoning":"bad"}').recommendation, "BAD_TRADE");
+  assert.equal(parseRiskAssessment('{"recommendation":"GOOD_TRADE","confidence":0.8,"riskScore":101,"reasoning":"bad"}').riskScore, 100);
+  assert.equal(parseRiskAssessment('{"recommendation":"GOOD_TRADE","confidence":0.8,"riskScore":null,"reasoning":"bad"}').recommendation, "BAD_TRADE");
 });
 
 test("rejects malformed JSON and fenced prose", () => {
-  assert.equal(parseRiskAssessment("not json").trust, false);
-  assert.equal(parseRiskAssessment('```json\n{"trust":true,"confidence":0.8,"reasoning":"ok"}\n```').trust, true);
+  assert.equal(parseRiskAssessment("not json").recommendation, "BAD_TRADE");
+  assert.equal(parseRiskAssessment('```json\n{"recommendation":"GOOD_TRADE","confidence":0.8,"riskScore":20,"reasoning":"ok"}\n```').recommendation, "GOOD_TRADE");
+});
+
+test("rejects missing or excessively long reasoning", () => {
+  assert.equal(parseRiskAssessment('{"recommendation":"GOOD_TRADE","confidence":0.8,"riskScore":20,"reasoning":" "}').recommendation, "BAD_TRADE");
+  const longReasoning = "x".repeat(501);
+  assert.equal(parseRiskAssessment(JSON.stringify({ recommendation: "GOOD_TRADE", confidence: 0.8, riskScore: 20, reasoning: longReasoning })).recommendation, "BAD_TRADE");
 });

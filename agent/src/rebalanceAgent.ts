@@ -6,7 +6,8 @@ import { VAULT_ABI, ADAPTER_ABI } from "./abi";
 import { assessRebalanceRisk, RiskAssessment } from "./riskAssessor";
 
 const MIN_APY_DELTA = 50n;
-const MIN_LLM_CONFIDENCE = 0.5;
+const MIN_LLM_CONFIDENCE = 0.75;
+const MAX_LLM_RISK_SCORE = 30;
 const MAX_HISTORY = 10;
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS ?? 60_000);
 const LOG_PATH = path.join(__dirname, "..", "logs", "rebalance-log.jsonl");
@@ -96,9 +97,13 @@ async function runOnce(
       );
 
       result.llmAssessment = assessment;
-      console.log(`[${timestamp}] LLM: trust=${assessment.trust} confidence=${assessment.confidence} — ${assessment.reasoning}`);
+      console.log(`[${timestamp}] LLM: ${assessment.recommendation} confidence=${assessment.confidence} risk=${assessment.riskScore}/100 — ${assessment.reasoning}`);
 
-      if (assessment.trust && assessment.confidence >= MIN_LLM_CONFIDENCE) {
+      if (
+        assessment.recommendation === "GOOD_TRADE" &&
+        assessment.confidence >= MIN_LLM_CONFIDENCE &&
+        assessment.riskScore <= MAX_LLM_RISK_SCORE
+      ) {
         result.decision = "REBALANCE";
         const tx = await vault.rebalance!(candidateAddress);
         result.txHash = tx.hash;
@@ -108,7 +113,7 @@ async function runOnce(
         console.log(`[${timestamp}] Confirmed: ${result.txStatus}`);
       } else {
         result.decision = "VETOED_BY_LLM";
-        console.log(`[${timestamp}] Decision: HOLD — LLM vetoed the move`);
+        console.log(`[${timestamp}] Decision: HOLD — trade assessment did not meet approval thresholds`);
       }
     } else {
       console.log(`[${timestamp}] Decision: HOLD`);
