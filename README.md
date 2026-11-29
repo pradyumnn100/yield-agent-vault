@@ -70,38 +70,28 @@ so the system's behavior is inspectable, not a black box.
 ---
 
 ## System design
+```
 User deposits / withdraws
-                                |
-                                v
-                +---------------------------------+
-                |     Vault.sol (ERC-4626)         |
-                |  AccessControl, ReentrancyGuard  |
-                |  Strategy whitelist + timelock   |
-                +---------------------------------+
-                      |                    |
-                      v                    v
-          +--------------------+  +----------------------+
-          |   AaveAdapter      |  |   CompoundAdapter     |
-          | IStrategyAdapter   |  |  IStrategyAdapter     |
-          +--------------------+  +----------------------+
-                      |                    |
-                      v                    v
-                Aave Pool             Compound Comet
-             (or mock pool)          (or mock pool)
+         |
+         v
++----------------------------------------+
+|            Vault.sol (ERC-4626)         |
+|  AccessControl, ReentrancyGuard         |
+|  Strategy whitelist + timelock          |
++----------------------------------------+
+         |                    |
+         v                    v
++------------------+  +------------------+
+|   AaveAdapter     |  | CompoundAdapter  |
+|  IStrategyAdapter  |  | IStrategyAdapter |
++------------------+  +------------------+
+         |                    |
+         v                    v
+   Aave Pool            Compound Comet
+  (or mock pool)         (or mock pool)
 
-                 ^ rebalance() -- gated by AGENT_ROLE
-                 |    (whitelist-only destinations)
-                 |
-    +--------------------------------------+
-    |     Off-chain agent (Node.js/TS)      |
-    |  1. Poll currentAPY() on both adapters|
-    |  2. Threshold check                   |
-    |  3. If flagged -> ask Gemini:          |
-    |     "does this spike look real?"      |
-    |  4. Only execute if both layers agree |
-    |  5. Log full reasoning to disk         |
-    +--------------------------------------+
 
+<<<<<<< HEAD
     +--------------------------------------+
     |   Frontend (Sepolia prototype)        |
     |   Next.js + RainbowKit + wagmi         |
@@ -109,7 +99,30 @@ User deposits / withdraws
     |   Reads Vault state, submits deposit/  |
     |   withdraw transactions via wallet      |
     +--------------------------------------+
+=======
+          ^  rebalance() -- gated by AGENT_ROLE
+          |  (whitelist-only destinations)
+          |
++------------------------------------------+
+|   Off-chain agent (Node.js/TS)            |
+|   1. Poll currentAPY() on both adapters   |
+|   2. Threshold check                      |
+|   3. If flagged -> ask Gemini:            |
+|      "does this spike look real?"         |
+|   4. Only execute if both layers agree    |
+|   5. Log full reasoning to disk           |
++------------------------------------------+
+>>>>>>> 021e9a6a4bc3bd318289ca6f971f8400d2a4f380
 
+
++------------------------------------------+
+|   Frontend (planned)                      |
+|   Next.js + RainbowKit + wagmi            |
+|   Deployed on Vercel                      |
+|   Reads Vault state, submits deposit/     |
+|   withdraw transactions via wallet        |
++------------------------------------------+
+```
 
 ### Security model
 
@@ -133,8 +146,10 @@ User deposits / withdraws
 ---
 
 ## Repo structure
+```
 yield-agent-vault/
 ├── contracts/
+<<<<<<< HEAD
 │ ├── src/
 │ │ ├── Vault.sol ERC-4626 vault, AccessControl, fees, timelock
 │ │ ├── AaveAdapter.sol IStrategyAdapter impl for Aave V3
@@ -151,20 +166,40 @@ yield-agent-vault/
 │ └── script/
 │ ├── DeployPhase3.s.sol Deploys and proposes strategies
 │ └── ApproveStrategies.s.sol Approves them after the one-hour delay
+=======
+│   ├── src/
+│   │   ├── Vault.sol              # ERC-4626 vault, AccessControl, fees, timelock
+│   │   ├── AaveAdapter.sol        # IStrategyAdapter impl for Aave V3
+│   │   ├── CompoundAdapter.sol    # IStrategyAdapter impl for Compound III
+│   │   ├── IStrategyAdapter.sol   # Shared interface -- keeps Vault protocol-agnostic
+│   │   └── IPool.sol / IComet.sol # Minimal local interfaces (no external dep tree)
+│   ├── test/
+│   │   ├── VaultAaveMock.t.sol    # Deposit/yield/withdraw against a mock Aave pool
+│   │   ├── VaultRebalance.t.sol   # Manual rebalance + timelock enforcement
+│   │   ├── VaultFee.t.sol         # Withdrawal fee split correctness
+│   │   ├── VaultInvariant.t.sol   # Fuzzed invariants (128k+ randomized calls)
+│   │   └── VaultAaveFork.t.sol    # Fork test against live Sepolia Aave
+│   ├── mocks/
+│   │   ├── MockAavePool.sol
+│   │   └── MockCompoundPool.sol
+│   └── script/
+│       └── DeployPhase3.s.sol     # Full deployment script
+│
+>>>>>>> 021e9a6a4bc3bd318289ca6f971f8400d2a4f380
 ├── agent/
-│ ├── src/
-│ │ ├── rebalanceAgent.ts Polling loop: read APY -> threshold -> LLM -> execute
-│ │ ├── riskAssessor.ts Gemini-based risk judgment
-│ │ └── abi.ts Minimal ABI fragments
-│ └── logs/ Structured JSONL decision log (gitignored)
+│   ├── src/
+│   │   ├── rebalanceAgent.ts      # Polling loop: read APY -> threshold -> LLM -> execute
+│   │   ├── riskAssessor.ts        # Gemini-based risk judgment
+│   │   └── abi.ts                 # Minimal ABI fragments
+│   └── logs/                      # Structured JSONL decision log (gitignored)
+│
 └── frontend/ (planned)
-├── Next.js app
-├── RainbowKit + wagmi wallet connection
-├── Deposit / withdraw / vault-state UI
-└── Deployed on Vercel
+    └── Next.js app
+        ├── RainbowKit + wagmi wallet connection
+        ├── Deposit / withdraw / vault-state UI
+        └── Deployed on Vercel
+```
 
-
----
 
 ## Deployed contracts (Sepolia)
 
