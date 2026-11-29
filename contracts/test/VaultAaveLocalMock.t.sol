@@ -8,10 +8,12 @@ import {MockAavePool, MockAToken} from "./mocks/MockAavePool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") { _mint(msg.sender, 1_000_000e18); }
+    constructor() ERC20("Mock DAI", "mDAI") {
+        _mint(msg.sender, 1_000_000e18);
+    }
 }
 
-contract VaultAaveMockTest is Test {
+contract VaultAaveLocalMockTest is Test {
     Vault vault;
     AaveAdapter adapter;
     MockAavePool pool;
