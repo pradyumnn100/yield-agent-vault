@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { VAULT_ABI, ADAPTER_ABI } from "./abi";
 import { assessRebalanceRisk, RiskAssessment } from "./riskAssessor";
+import { APYSnapshot, hasPersistentOutperformance, StrategyName } from "./tradeSignal";
 
 const MIN_APY_DELTA = 50n;
 const MIN_LLM_CONFIDENCE = 0.75;
@@ -11,12 +12,6 @@ const MAX_LLM_RISK_SCORE = 30;
 const MAX_HISTORY = 10;
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS ?? 60_000);
 const LOG_PATH = path.join(__dirname, "..", "logs", "rebalance-log.jsonl");
-
-interface APYSnapshot {
-  timestamp: string;
-  aaveAPY: string;
-  compoundAPY: string;
-}
 
 interface CycleResult {
   timestamp: string;
@@ -74,7 +69,7 @@ async function runOnce(
     const currentAPY = isAaveActive ? aaveAPY : compoundAPY;
     const candidateAddress = isAaveActive ? compoundAdapterAddress : aaveAdapterAddress;
     const candidateAPY = isAaveActive ? compoundAPY : aaveAPY;
-    const candidateName = isAaveActive ? "Compound" : "Aave";
+    const candidateName: StrategyName = isAaveActive ? "Compound" : "Aave";
     const currentName = isAaveActive ? "Aave" : "Compound";
 
     const result: CycleResult = {
@@ -86,34 +81,38 @@ async function runOnce(
     };
 
     if (candidateAPY > currentAPY + MIN_APY_DELTA) {
-      console.log(`[${timestamp}] Heuristic: ${candidateName} beats ${currentName} by threshold. Consulting risk layer...`);
-
-      const assessment = await assessRebalanceRisk(
-        candidateName,
-        candidateAPY.toString(),
-        currentName,
-        currentAPY.toString(),
-        priorHistory
-      );
-
-      result.llmAssessment = assessment;
-      console.log(`[${timestamp}] LLM: ${assessment.recommendation} confidence=${assessment.confidence} risk=${assessment.riskScore}/100 — ${assessment.reasoning}`);
-
-      if (
-        assessment.recommendation === "GOOD_TRADE" &&
-        assessment.confidence >= MIN_LLM_CONFIDENCE &&
-        assessment.riskScore <= MAX_LLM_RISK_SCORE
-      ) {
-        result.decision = "REBALANCE";
-        const tx = await vault.rebalance!(candidateAddress);
-        result.txHash = tx.hash;
-        console.log(`[${timestamp}] Tx sent: ${tx.hash}`);
-        const receipt = await tx.wait();
-        result.txStatus = receipt?.status === 1 ? "SUCCESS" : "FAILED";
-        console.log(`[${timestamp}] Confirmed: ${result.txStatus}`);
+      if (!hasPersistentOutperformance(candidateName, priorHistory, MIN_APY_DELTA)) {
+        console.log(`[${timestamp}] Decision: HOLD — ${candidateName} has not beaten ${currentName} by the threshold in 3 completed polls`);
       } else {
-        result.decision = "VETOED_BY_LLM";
-        console.log(`[${timestamp}] Decision: HOLD — trade assessment did not meet approval thresholds`);
+        console.log(`[${timestamp}] Signal: ${candidateName} has sustained its APY advantage. Consulting trade-risk layer...`);
+
+        const assessment = await assessRebalanceRisk(
+          candidateName,
+          candidateAPY.toString(),
+          currentName,
+          currentAPY.toString(),
+          priorHistory
+        );
+
+        result.llmAssessment = assessment;
+        console.log(`[${timestamp}] LLM: ${assessment.recommendation} confidence=${assessment.confidence} risk=${assessment.riskScore}/100 — ${assessment.reasoning}`);
+
+        if (
+          assessment.recommendation === "GOOD_TRADE" &&
+          assessment.confidence >= MIN_LLM_CONFIDENCE &&
+          assessment.riskScore <= MAX_LLM_RISK_SCORE
+        ) {
+          result.decision = "REBALANCE";
+          const tx = await vault.rebalance!(candidateAddress);
+          result.txHash = tx.hash;
+          console.log(`[${timestamp}] Tx sent: ${tx.hash}`);
+          const receipt = await tx.wait();
+          result.txStatus = receipt?.status === 1 ? "SUCCESS" : "FAILED";
+          console.log(`[${timestamp}] Confirmed: ${result.txStatus}`);
+        } else {
+          result.decision = "VETOED_BY_LLM";
+          console.log(`[${timestamp}] Decision: HOLD — trade assessment did not meet approval thresholds`);
+        }
       }
     } else {
       console.log(`[${timestamp}] Decision: HOLD`);
