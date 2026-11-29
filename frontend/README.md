@@ -10,6 +10,11 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
+For the vault page, configure `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`,
+`NEXT_PUBLIC_VAULT_ADDRESS`, and `NEXT_PUBLIC_DAI_ADDRESS` in `.env.local`.
+Use Sepolia testnet addresses only; the existing deployed contracts are testnet
+contracts and have not had the current source changes deployed.
+
 You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
 
 ## Learn More
