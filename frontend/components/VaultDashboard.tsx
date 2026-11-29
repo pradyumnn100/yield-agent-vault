@@ -23,6 +23,16 @@ function compactAddress(address?: string) {
   return address ? `${address.slice(0, 6)}…${address.slice(-4)}` : "Not connected";
 }
 
+function getWalletErrorMessage(error: unknown) {
+  const code = typeof error === "object" && error !== null && "code" in error
+    ? String((error as { code: unknown }).code)
+    : "";
+  if (code === "4001" || code === "ACTION_REJECTED") return "You rejected the approval in your wallet. No transaction was sent.";
+  if (code === "INSUFFICIENT_FUNDS") return "Your wallet does not have enough Sepolia ETH to pay the transaction fee.";
+  if (code === "CALL_EXCEPTION" || code === "EXECUTION_REVERTED") return "The DAI contract rejected the approval. Check that the configured token address is the deployed DAI token.";
+  return "The wallet could not submit the approval. Check that it is connected to Sepolia and try again.";
+}
+
 function formatted(value: bigint | undefined, decimals: number | undefined, digits = 4) {
   if (value === undefined || decimals === undefined) return "—";
   const [whole, fraction = ""] = formatUnits(value, decimals).split(".");
@@ -45,7 +55,7 @@ export function VaultDashboard() {
   const configured = Boolean(VAULT_ADDRESS && DAI_ADDRESS);
   const onSepolia = chainId === sepolia.id;
 
-  const { data: decimalsValue, refetch: refreshDecimals } = useReadContract({
+  const { data: decimalsValue, error: decimalsError, refetch: refreshDecimals } = useReadContract({
     address: DAI_ADDRESS,
     abi: DAI_ABI,
     functionName: "decimals",
@@ -86,14 +96,14 @@ export function VaultDashboard() {
     args: address ? [address] : undefined,
     query: { enabled: Boolean(VAULT_ADDRESS && address) },
   });
-  const { data: daiBalance, refetch: refreshDaiBalance } = useReadContract({
+  const { data: daiBalance, error: daiBalanceError, refetch: refreshDaiBalance } = useReadContract({
     address: DAI_ADDRESS,
     abi: DAI_ABI,
     functionName: "balanceOf",
     args: address ? [address] : undefined,
     query: { enabled: Boolean(DAI_ADDRESS && address) },
   });
-  const { data: allowance, refetch: refreshAllowance } = useReadContract({
+  const { data: allowance, error: allowanceError, refetch: refreshAllowance } = useReadContract({
     address: DAI_ADDRESS,
     abi: DAI_ABI,
     functionName: "allowance",
@@ -101,7 +111,7 @@ export function VaultDashboard() {
     query: { enabled: Boolean(DAI_ADDRESS && VAULT_ADDRESS && address) },
   });
 
-  const { writeContract, data: transactionHash, error: writeError, isPending } = useWriteContract();
+  const { writeContract, data: transactionHash, error: writeError, isPending, reset } = useWriteContract();
   const {
     isLoading: confirming,
     isSuccess: transactionSucceeded,
@@ -121,6 +131,7 @@ export function VaultDashboard() {
   }, [amount, decimals]);
 
   const hasEnoughAllowance = parsedAmount !== undefined && allowance !== undefined && allowance >= parsedAmount;
+  const tokenReadError = decimalsError || daiBalanceError || allowanceError;
 
   useEffect(() => {
     if (!transactionSucceeded) return;
@@ -148,6 +159,10 @@ export function VaultDashboard() {
   ]);
 
   const parseInput = () => {
+    if (tokenReadError) {
+      setInputError("DAI data could not be read. Check the Sepolia network and configured token address, then refresh.");
+      return undefined;
+    }
     if (decimals === undefined) {
       setInputError("Token precision is still loading. Try again in a moment.");
       return undefined;
@@ -169,6 +184,7 @@ export function VaultDashboard() {
   };
 
   const sendAction = (label: string, action: Parameters<typeof writeContract>[0]) => {
+    reset();
     setLocalMessage("");
     setPendingLabel(label);
     writeContract(action);
@@ -243,7 +259,7 @@ export function VaultDashboard() {
   };
 
   const transactionMessage = writeError
-    ? "The wallet rejected or could not send the transaction. Check the selected network and try again."
+    ? getWalletErrorMessage(writeError)
     : transactionFailed
       ? "The transaction failed on chain. Your wallet balance was not updated."
       : localMessage;
@@ -363,6 +379,12 @@ export function VaultDashboard() {
               />
               <span>DAI</span>
             </div>
+            {decimals === undefined && !tokenReadError && DAI_ADDRESS && onSepolia && (
+              <p className={styles.inlineHint} role="status">Loading DAI token data…</p>
+            )}
+            {tokenReadError && (
+              <p className={styles.errorText} role="alert">DAI contract data could not be loaded. Verify the configured Sepolia token address and RPC, then use Refresh.</p>
+            )}
             <div className={styles.balanceLine}>
               <span>{actionMode === "deposit" ? "Wallet balance" : "Available to withdraw"}</span>
               <span>{formatted(actionMode === "deposit" ? daiBalance : maxWithdraw, decimals)} DAI <button type="button" onClick={setMaxAmount} disabled={(actionMode === "deposit" ? daiBalance : maxWithdraw) === undefined}>Max</button></span>
@@ -370,11 +392,12 @@ export function VaultDashboard() {
 
             {inputError && <p className={styles.errorText} role="alert">{inputError}</p>}
             {!isConnected && <div className={styles.inlineHint}>Connect a wallet to continue.</div>}
+            {isConnected && !onSepolia && <div className={styles.inlineHint}>Switch your wallet to Sepolia before approving DAI.</div>}
 
             {actionMode === "deposit" ? (
               <div className={styles.buttonStack}>
-                <button className={styles.primaryButton} onClick={approveAmount} disabled={!isConnected || !onSepolia || !parsedAmount || isPending || confirming} type="button">
-                  {isPending && pendingLabel === "Approval" ? "Approving…" : "Approve DAI"}
+                <button className={styles.primaryButton} onClick={approveAmount} disabled={!isConnected || !onSepolia || !parsedAmount || Boolean(tokenReadError) || isPending || confirming} type="button">
+                  {isPending && pendingLabel === "Approval" ? "Confirm in wallet…" : confirming && pendingLabel === "Approval" ? "Waiting for confirmation…" : "Approve DAI"}
                 </button>
                 <button className={styles.secondaryAction} onClick={depositAmount} disabled={!isConnected || !onSepolia || !parsedAmount || !hasEnoughAllowance || isPending || confirming} type="button">
                   {isPending && pendingLabel === "Deposit" ? "Depositing…" : "Deposit to vault"}
@@ -395,6 +418,9 @@ export function VaultDashboard() {
             {(isPending || confirming) && <div className={styles.transactionState} role="status">{isPending ? "Confirm this transaction in your wallet…" : "Waiting for network confirmation…"}</div>}
             {transactionSucceeded && <div className={styles.successState} role="status">{localMessage || `${pendingLabel} confirmed.`}</div>}
             {(writeError || transactionFailed) && <div className={styles.errorState} role="alert">{transactionMessage}</div>}
+            {localMessage && !transactionSucceeded && !writeError && !transactionFailed && !isPending && !confirming && (
+              <div className={styles.inlineHint} role="status">{localMessage}</div>
+            )}
             {transactionHash && <a className={styles.txLink} href={`https://sepolia.etherscan.io/tx/${transactionHash}`} target="_blank" rel="noreferrer">View transaction ↗</a>}
             <p className={styles.disclaimer}>Sepolia testnet only. Token balances and yield are test data.</p>
           </aside>
