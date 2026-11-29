@@ -8,7 +8,9 @@ import {MockAavePool} from "./mocks/MockAavePool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") { _mint(msg.sender, 10_000_000e18); }
+    constructor() ERC20("Mock DAI", "mDAI") {
+        _mint(msg.sender, 10_000_000e18);
+    }
 }
 
 contract VaultHandler is Test {
@@ -74,10 +76,10 @@ contract VaultInvariantTest is Test {
     }
 
     function invariant_noValueCreatedFromNothing() public view {
-    assertEq(
-        vault.totalAssets(),
-        adapter.aToken().balanceOf(address(adapter)),
-        "totalAssets diverges from actual aToken holdings"
-    );
+        assertEq(
+            vault.totalAssets(),
+            adapter.aToken().balanceOf(address(adapter)),
+            "totalAssets diverges from actual aToken holdings"
+        );
     }
 }
