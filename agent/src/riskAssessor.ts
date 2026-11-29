@@ -1,15 +1,33 @@
 import { GoogleGenAI } from "@google/genai";
 
-const apiKey = process.env.GEMINI_API_KEY;
-if (!apiKey) {
-  throw new Error("GEMINI_API_KEY is not set in .env");
-}
-const ai = new GoogleGenAI({ apiKey });
-
 export interface RiskAssessment {
   trust: boolean;
   confidence: number;
   reasoning: string;
+}
+
+export function parseRiskAssessment(raw: string): RiskAssessment {
+  try {
+    const cleaned = raw.replace(/^\s*```(?:json)?\s*|\s*```\s*$/gi, "").trim();
+    const parsed: unknown = JSON.parse(cleaned);
+    if (typeof parsed !== "object" || parsed === null) throw new Error("response is not an object");
+
+    const value = parsed as Record<string, unknown>;
+    if (
+      typeof value.trust !== "boolean" ||
+      typeof value.confidence !== "number" ||
+      !Number.isFinite(value.confidence) ||
+      value.confidence < 0 ||
+      value.confidence > 1 ||
+      typeof value.reasoning !== "string"
+    ) {
+      throw new Error("response fields have invalid types or values");
+    }
+
+    return { trust: value.trust, confidence: value.confidence, reasoning: value.reasoning };
+  } catch {
+    return { trust: false, confidence: 0, reasoning: "Risk assessment response was invalid" };
+  }
 }
 
 interface APYSnapshot {
@@ -25,6 +43,10 @@ export async function assessRebalanceRisk(
   currentAPY: string,
   history: APYSnapshot[]
 ): Promise<RiskAssessment> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) throw new Error("GEMINI_API_KEY is not set in .env");
+  const ai = new GoogleGenAI({ apiKey });
+
   const historyText = history
     .map((h) => `${h.timestamp}: Aave=${h.aaveAPY}, Compound=${h.compoundAPY}`)
     .join("\n");
@@ -47,18 +69,5 @@ Respond with ONLY valid JSON, no other text, in exactly this shape:
     input: prompt,
   });
 
-  const raw = interaction.output_text ?? "";
-
-  try {
-    const cleaned = raw.replace(/```json|```/g, "").trim();
-    const parsed = JSON.parse(cleaned);
-    return {
-      trust: Boolean(parsed.trust),
-      confidence: Number(parsed.confidence),
-      reasoning: String(parsed.reasoning),
-    };
-  } catch {
-    // Fail safe: an unparseable response defaults to NOT trusting the move
-    return { trust: false, confidence: 0, reasoning: `Could not parse Gemini response: ${raw.slice(0, 200)}` };
-  }
+  return parseRiskAssessment(interaction.output_text ?? "");
 }

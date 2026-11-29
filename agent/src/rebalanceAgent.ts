@@ -34,6 +34,14 @@ function appendLog(entry: CycleResult) {
   fs.appendFileSync(LOG_PATH, JSON.stringify(entry) + "\n");
 }
 
+function safeErrorCode(err: unknown): string {
+  if (typeof err === "object" && err !== null && "code" in err) {
+    const code = (err as { code?: unknown }).code;
+    if (typeof code === "string" || typeof code === "number") return String(code).slice(0, 40);
+  }
+  return "unspecified";
+}
+
 async function runOnce(
   vault: ethers.Contract,
   aaveAdapter: ethers.Contract,
@@ -58,6 +66,10 @@ async function runOnce(
     if (history.length > MAX_HISTORY) history.shift();
 
     const isAaveActive = activeStrategy.toLowerCase() === aaveAdapterAddress.toLowerCase();
+    const isCompoundActive = activeStrategy.toLowerCase() === compoundAdapterAddress.toLowerCase();
+    if (!isAaveActive && !isCompoundActive) {
+      throw new Error("active strategy is not one of the configured adapters");
+    }
     const currentAPY = isAaveActive ? aaveAPY : compoundAPY;
     const candidateAddress = isAaveActive ? compoundAdapterAddress : aaveAdapterAddress;
     const candidateAPY = isAaveActive ? compoundAPY : aaveAPY;
@@ -111,9 +123,9 @@ async function runOnce(
       aaveAPY: "unknown",
       compoundAPY: "unknown",
       decision: "HOLD",
-      error: err?.message ?? String(err),
+      error: `cycle failed (${safeErrorCode(err)})`,
     };
-    console.error(`[${timestamp}] Cycle failed:`, err?.message ?? err);
+    console.error(`[${timestamp}] Cycle failed (${safeErrorCode(err)})`);
     appendLog(errorResult);
     return errorResult;
   }
@@ -132,12 +144,23 @@ async function main() {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("Missing GEMINI_API_KEY in .env");
   }
+  if (!Number.isSafeInteger(POLL_INTERVAL_MS) || POLL_INTERVAL_MS <= 0) {
+    throw new Error("POLL_INTERVAL_MS must be a positive integer");
+  }
+
+  const normalizedVaultAddress = ethers.getAddress(vaultAddress);
+  const normalizedAaveAdapterAddress = ethers.getAddress(aaveAdapterAddress);
+  const normalizedCompoundAdapterAddress = ethers.getAddress(compoundAdapterAddress);
 
   const provider = new ethers.JsonRpcProvider(rpcUrl);
+  const network = await provider.getNetwork();
+  if (network.chainId !== 11_155_111n) {
+    throw new Error(`Configured RPC is on unexpected chain ${network.chainId}`);
+  }
   const agentWallet = new ethers.Wallet(agentKey, provider);
-  const vault = new ethers.Contract(vaultAddress, VAULT_ABI, agentWallet);
-  const aaveAdapter = new ethers.Contract(aaveAdapterAddress, ADAPTER_ABI, provider);
-  const compoundAdapter = new ethers.Contract(compoundAdapterAddress, ADAPTER_ABI, provider);
+  const vault = new ethers.Contract(normalizedVaultAddress, VAULT_ABI, agentWallet);
+  const aaveAdapter = new ethers.Contract(normalizedAaveAdapterAddress, ADAPTER_ABI, provider);
+  const compoundAdapter = new ethers.Contract(normalizedCompoundAdapterAddress, ADAPTER_ABI, provider);
 
   console.log(`Agent wallet: ${agentWallet.address}`);
   console.log(`Polling every ${POLL_INTERVAL_MS / 1000}s. Logs: ${LOG_PATH}`);
@@ -151,8 +174,13 @@ async function main() {
       return;
     }
     running = true;
-    await runOnce(vault, aaveAdapter, compoundAdapter, aaveAdapterAddress, compoundAdapterAddress, history);
-    running = false;
+    try {
+      await runOnce(vault, aaveAdapter, compoundAdapter, normalizedAaveAdapterAddress, normalizedCompoundAdapterAddress, history);
+    } catch (err) {
+      console.error(`Polling cycle could not be logged (${safeErrorCode(err)})`);
+    } finally {
+      running = false;
+    }
   };
 
   await tick();
@@ -166,6 +194,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("Agent failed to start:", err);
+  console.error(`Agent failed to start (${safeErrorCode(err)})`);
   process.exit(1);
 });
