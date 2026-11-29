@@ -132,6 +132,13 @@ export function VaultDashboard() {
 
   const hasEnoughAllowance = parsedAmount !== undefined && allowance !== undefined && allowance >= parsedAmount;
   const tokenReadError = decimalsError || daiBalanceError || allowanceError;
+  const tokenReadProblem = decimalsError
+    ? "Could not read decimals() from the configured DAI contract. Check the Sepolia RPC and DAI address."
+    : daiBalanceError
+      ? "Could not read balanceOf() for your wallet. DAI approval can still be submitted, but deposits stay disabled until this read works."
+      : allowanceError
+        ? "Could not read allowance() for this vault. DAI approval can still be submitted; retry the allowance read before depositing."
+        : undefined;
 
   useEffect(() => {
     if (!transactionSucceeded) return;
@@ -158,9 +165,9 @@ export function VaultDashboard() {
     refreshAllowance,
   ]);
 
-  const parseInput = () => {
-    if (tokenReadError) {
-      setInputError("DAI data could not be read. Check the Sepolia network and configured token address, then refresh.");
+  const parseInput = (forApproval = false) => {
+    if (decimalsError) {
+      setInputError("DAI precision could not be read. Check the Sepolia RPC and configured DAI address.");
       return undefined;
     }
     if (decimals === undefined) {
@@ -171,7 +178,11 @@ export function VaultDashboard() {
       setInputError(`Enter an amount greater than zero with up to ${decimals} decimal places.`);
       return undefined;
     }
-    if (actionMode === "deposit" && daiBalance !== undefined && parsedAmount > daiBalance) {
+    if (!forApproval && actionMode === "deposit" && daiBalanceError) {
+      setInputError("Your DAI balance could not be read. Refresh the token data before depositing.");
+      return undefined;
+    }
+    if (!forApproval && actionMode === "deposit" && daiBalance !== undefined && parsedAmount > daiBalance) {
       setInputError("This is more than your wallet balance.");
       return undefined;
     }
@@ -191,7 +202,7 @@ export function VaultDashboard() {
   };
 
   const approveAmount = () => {
-    const value = parseInput();
+    const value = parseInput(true);
     if (!value || !DAI_ADDRESS || !VAULT_ADDRESS || !onSepolia) return;
     sendAction("Approval", {
       address: DAI_ADDRESS,
@@ -382,8 +393,8 @@ export function VaultDashboard() {
             {decimals === undefined && !tokenReadError && DAI_ADDRESS && onSepolia && (
               <p className={styles.inlineHint} role="status">Loading DAI token data…</p>
             )}
-            {tokenReadError && (
-              <p className={styles.errorText} role="alert">DAI contract data could not be loaded. Verify the configured Sepolia token address and RPC, then use Refresh.</p>
+            {tokenReadProblem && (
+              <p className={styles.errorText} role="alert">{tokenReadProblem}</p>
             )}
             <div className={styles.balanceLine}>
               <span>{actionMode === "deposit" ? "Wallet balance" : "Available to withdraw"}</span>
@@ -396,7 +407,7 @@ export function VaultDashboard() {
 
             {actionMode === "deposit" ? (
               <div className={styles.buttonStack}>
-                <button className={styles.primaryButton} onClick={approveAmount} disabled={!isConnected || !onSepolia || !parsedAmount || Boolean(tokenReadError) || isPending || confirming} type="button">
+                <button className={styles.primaryButton} onClick={approveAmount} disabled={!isConnected || !onSepolia || !parsedAmount || Boolean(decimalsError) || isPending || confirming} type="button">
                   {isPending && pendingLabel === "Approval" ? "Confirm in wallet…" : confirming && pendingLabel === "Approval" ? "Waiting for confirmation…" : "Approve DAI"}
                 </button>
                 <button className={styles.secondaryAction} onClick={depositAmount} disabled={!isConnected || !onSepolia || !parsedAmount || !hasEnoughAllowance || isPending || confirming} type="button">
