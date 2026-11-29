@@ -9,9 +9,10 @@ import {IPool} from "./IPool.sol";
 contract AaveAdapter is IStrategyAdapter {
     using SafeERC20 for IERC20;
 
-    IERC20 public immutable asset;
+    IERC20 public immutable override asset;
     IERC20 public immutable aToken;
-    address public immutable vault;
+    address public immutable override vault;
+    address public immutable apyAdmin;
 
     modifier onlyVault() {
         require(msg.sender == vault, "not vault");
@@ -20,12 +21,15 @@ contract AaveAdapter is IStrategyAdapter {
     IPool public immutable AAVE_POOL;
 
     constructor(address asset_, address aToken_, address vault_, address pool_) {
-    require(vault_ != address(0), "zero address");
-    asset = IERC20(asset_);
-    aToken = IERC20(aToken_);
-    vault = vault_;
-    AAVE_POOL = IPool(pool_);
-}
+        require(
+            asset_ != address(0) && aToken_ != address(0) && vault_ != address(0) && pool_ != address(0), "zero address"
+        );
+        asset = IERC20(asset_);
+        aToken = IERC20(aToken_);
+        vault = vault_;
+        AAVE_POOL = IPool(pool_);
+        apyAdmin = msg.sender;
+    }
 
     function deposit(uint256 amount) external onlyVault {
         asset.safeTransferFrom(msg.sender, address(this), amount);
@@ -43,11 +47,12 @@ contract AaveAdapter is IStrategyAdapter {
 
     uint256 public mockAPY;
 
-function setMockAPY(uint256 apy) external {
-    mockAPY = apy;
-}
+    function setMockAPY(uint256 apy) external {
+        require(msg.sender == apyAdmin, "not APY admin");
+        mockAPY = apy;
+    }
 
-function currentAPY() external view returns (uint256) {
-    return mockAPY;
-}
+    function currentAPY() external view returns (uint256) {
+        return mockAPY;
+    }
 }

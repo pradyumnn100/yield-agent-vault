@@ -8,7 +8,9 @@ import {MockAavePool, MockAToken} from "./mocks/MockAavePool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") { _mint(msg.sender, 1_000_000e18); }
+    constructor() ERC20("Mock DAI", "mDAI") {
+        _mint(msg.sender, 1_000_000e18);
+    }
 }
 
 contract VaultAaveMockTest is Test {
@@ -44,5 +46,22 @@ contract VaultAaveMockTest is Test {
 
         assertEq(dai.balanceOf(user), 1_000e18);
         console.log("User balance after withdraw:", dai.balanceOf(user));
+    }
+
+    function testIdleAssetsAreIncludedAndWithdrawable() public {
+        vm.startPrank(user);
+        dai.approve(address(vault), 100e18);
+        vault.deposit(100e18, user);
+        vm.stopPrank();
+
+        dai.transfer(address(vault), 10e18);
+        assertEq(vault.totalAssets(), 110e18);
+
+        uint256 shares = vault.balanceOf(user);
+        vm.prank(user);
+        vault.redeem(shares, user, user);
+
+        assertEq(dai.balanceOf(user), 1_010e18 - 1);
+        assertEq(vault.totalAssets(), 1);
     }
 }

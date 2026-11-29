@@ -8,7 +8,9 @@ import {MockAavePool} from "./mocks/MockAavePool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") { _mint(msg.sender, 1_000_000e18); }
+    constructor() ERC20("Mock DAI", "mDAI") {
+        _mint(msg.sender, 1_000_000e18);
+    }
 }
 
 contract VaultFeeTest is Test {
@@ -57,7 +59,8 @@ contract VaultFeeTest is Test {
     function testZeroFeeByDefault() public {
         // Confirms existing behavior is unaffected when fee isn't configured
         Vault freshVault = new Vault(dai, "No Fee Vault", "nfDAI", address(0));
-        AaveAdapter freshAdapter = new AaveAdapter(address(dai), address(pool.aToken()), address(freshVault), address(pool));
+        AaveAdapter freshAdapter =
+            new AaveAdapter(address(dai), address(pool.aToken()), address(freshVault), address(pool));
         freshVault.setStrategy(address(freshAdapter));
 
         vm.startPrank(user);
@@ -68,5 +71,29 @@ contract VaultFeeTest is Test {
         vm.stopPrank();
 
         assertEq(dai.balanceOf(user) - before, 50e18); // full amount back, zero fee
+    }
+
+    function testWithdrawPreviewAndPayoutIncludeFee() public {
+        vm.startPrank(user);
+        dai.approve(address(vault), 100e18);
+        vault.deposit(100e18, user);
+
+        uint256 shares = vault.previewWithdraw(99.5e18);
+        assertEq(shares, 100e18);
+        assertEq(vault.maxWithdraw(user), 99.5e18);
+
+        uint256 before = dai.balanceOf(user);
+        vault.withdraw(99.5e18, user, user);
+        vm.stopPrank();
+
+        assertEq(dai.balanceOf(user) - before, 99.5e18);
+        assertEq(dai.balanceOf(feeCollector), 0.5e18);
+        assertEq(vault.totalSupply(), 0);
+    }
+
+    function testCannotEnableFeeWithoutCollector() public {
+        Vault freshVault = new Vault(dai, "No Collector", "ncDAI", address(0));
+        vm.expectRevert("fee collector not set");
+        freshVault.setWithdrawalFee(50);
     }
 }

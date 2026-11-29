@@ -9,9 +9,10 @@ import {IComet} from "./IComet.sol";
 contract CompoundAdapter is IStrategyAdapter {
     using SafeERC20 for IERC20;
 
-    IERC20 public immutable asset;
+    IERC20 public immutable override asset;
     IComet public immutable comet;
-    address public immutable vault;
+    address public immutable override vault;
+    address public immutable apyAdmin;
 
     modifier onlyVault() {
         require(msg.sender == vault, "not vault");
@@ -19,10 +20,11 @@ contract CompoundAdapter is IStrategyAdapter {
     }
 
     constructor(address asset_, address comet_, address vault_) {
-        require(vault_ != address(0), "zero address");
+        require(asset_ != address(0) && comet_ != address(0) && vault_ != address(0), "zero address");
         asset = IERC20(asset_);
         comet = IComet(comet_);
         vault = vault_;
+        apyAdmin = msg.sender;
     }
 
     function deposit(uint256 amount) external onlyVault {
@@ -41,11 +43,12 @@ contract CompoundAdapter is IStrategyAdapter {
 
     uint256 public mockAPY;
 
-function setMockAPY(uint256 apy) external {
-    mockAPY = apy;
-}
+    function setMockAPY(uint256 apy) external {
+        require(msg.sender == apyAdmin, "not APY admin");
+        mockAPY = apy;
+    }
 
-function currentAPY() external view returns (uint256) {
-    return mockAPY;
-}
+    function currentAPY() external view returns (uint256) {
+        return mockAPY;
+    }
 }

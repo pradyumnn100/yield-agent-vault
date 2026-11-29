@@ -10,7 +10,9 @@ import {MockCompoundPool} from "../test/mocks/MockCompoundPool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
 contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") { _mint(msg.sender, 1_000_000e18); }
+    constructor() ERC20("Mock DAI", "mDAI") {
+        _mint(msg.sender, 1_000_000e18);
+    }
 }
 
 contract DeployPhase3 is Script {
@@ -24,12 +26,13 @@ contract DeployPhase3 is Script {
         MockCompoundPool compoundPool = new MockCompoundPool(address(dai));
 
         Vault vault = new Vault(dai, "Yield Vault DAI", "yvDAI", address(0));
-        AaveAdapter aaveAdapter = new AaveAdapter(address(dai), address(aavePool.aToken()), address(vault), address(aavePool));
+        AaveAdapter aaveAdapter =
+            new AaveAdapter(address(dai), address(aavePool.aToken()), address(vault), address(aavePool));
         CompoundAdapter compoundAdapter = new CompoundAdapter(address(dai), address(compoundPool), address(vault));
 
         vault.setStrategy(address(aaveAdapter));
-        vault.approveStrategy(address(aaveAdapter));
-        vault.approveStrategy(address(compoundAdapter));
+        vault.proposeStrategy(address(aaveAdapter));
+        vault.proposeStrategy(address(compoundAdapter));
         vault.grantRole(vault.AGENT_ROLE(), agentAddress);
 
         console.log("DAI:", address(dai));
