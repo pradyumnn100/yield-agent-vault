@@ -2,6 +2,7 @@ import { ethers } from "ethers";
 import "dotenv/config";
 import * as fs from "fs";
 import * as path from "path";
+import { createServer } from "node:http";
 import { VAULT_ABI, ADAPTER_ABI } from "./abi";
 import { assessRebalanceRisk, RiskAssessment } from "./riskAssessor";
 import { APYSnapshot, hasPersistentOutperformance, StrategyName } from "./tradeSignal";
@@ -28,6 +29,30 @@ interface CycleResult {
 function appendLog(entry: CycleResult) {
   fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
   fs.appendFileSync(LOG_PATH, JSON.stringify(entry) + "\n");
+}
+
+function startActivityServer() {
+  const port = Number(process.env.AGENT_ACTIVITY_PORT ?? 8787);
+  const allowedOrigin = process.env.AGENT_ACTIVITY_ORIGIN;
+  const server = createServer((req, res) => {
+    if (req.url !== "/activity" || req.method !== "GET") {
+      res.writeHead(404).end();
+      return;
+    }
+    if (allowedOrigin && req.headers.origin === allowedOrigin) res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const rows = fs.existsSync(LOG_PATH)
+        ? fs.readFileSync(LOG_PATH, "utf8").split("\n").filter(Boolean).slice(-30).map((line) => JSON.parse(line))
+        : [];
+      res.writeHead(200).end(JSON.stringify(rows));
+    } catch {
+      res.writeHead(500).end(JSON.stringify({ error: "activity log unavailable" }));
+    }
+  });
+  server.listen(port, "0.0.0.0", () => console.log(`Agent activity API listening on :${port}/activity`));
+  return server;
 }
 
 function safeErrorCode(err: unknown): string {
@@ -168,6 +193,7 @@ async function main() {
 
   console.log(`Agent wallet: ${agentWallet.address}`);
   console.log(`Polling every ${POLL_INTERVAL_MS / 1000}s. Logs: ${LOG_PATH}`);
+  startActivityServer();
 
   const history: APYSnapshot[] = [];
   let running = false;
