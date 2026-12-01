@@ -5,4 +5,6 @@ interface IComet {
     function supply(address asset, uint256 amount) external;
     function withdrawTo(address to, address asset, uint256 amount) external;
     function balanceOf(address account) external view returns (uint256);
+    function getUtilization() external view returns (uint256);
+    function getSupplyRate(uint256 utilization) external view returns (uint64);
 }

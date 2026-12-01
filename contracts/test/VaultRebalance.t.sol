@@ -118,6 +118,102 @@ contract VaultRebalanceTest is Test {
         aaveAdapter.setMockAPY(500);
 
         aaveAdapter.setMockAPY(500);
+        aaveAdapter.setMockAPYEnabled(true);
         assertEq(aaveAdapter.currentAPY(), 500);
+    }
+
+    function testInitialStrategyIsWhitelistedAtBootstrap() public view {
+        assertTrue(vault.isApprovedStrategy(address(aaveAdapter)));
+    }
+
+    function testDepositCapLimitsMaximumDeposit() public {
+        vault.setSafetyParameters(150e18, type(uint256).max, 0, 100);
+        vm.startPrank(user);
+        dai.approve(address(vault), 100e18);
+        vault.deposit(100e18, user);
+        vm.stopPrank();
+        assertEq(vault.maxDeposit(user), 50e18);
+        vm.prank(user);
+        vm.expectRevert();
+        vault.deposit(50e18 + 1, user);
+    }
+
+    function testPauseRoleStopsDepositsAndCanResume() public {
+        vault.pause();
+        vm.startPrank(user);
+        dai.approve(address(vault), 1e18);
+        vm.expectRevert();
+        vault.deposit(1e18, user);
+        vm.stopPrank();
+        vault.unpause();
+        vm.prank(user);
+        vault.deposit(1e18, user);
+        assertEq(vault.balanceOf(user), 1e18);
+    }
+
+    function testPausedVaultStillAllowsShareholdersToExit() public {
+        vm.startPrank(user);
+        dai.approve(address(vault), 1e18);
+        vault.deposit(1e18, user);
+        vm.stopPrank();
+
+        vault.pause();
+        uint256 shares = vault.balanceOf(user);
+        vm.prank(user);
+        vault.redeem(shares, user, user);
+        assertEq(dai.balanceOf(user), 1_000e18);
+    }
+
+    function testRebalanceAmountLimitAndCooldown() public {
+        vm.startPrank(user);
+        dai.approve(address(vault), 100e18);
+        vault.deposit(100e18, user);
+        vm.stopPrank();
+        vault.setSafetyParameters(0, 99e18, 1 hours, 100);
+        vm.expectRevert("rebalance exceeds limit");
+        vault.rebalance(address(compoundAdapter));
+        vault.setSafetyParameters(0, type(uint256).max, 1 hours, 100);
+        vault.rebalance(address(compoundAdapter));
+        vm.expectRevert("rebalance cooldown");
+        vault.rebalance(address(aaveAdapter));
+    }
+
+    function testRebalanceRevertsWhenAdapterReturnsLessThanRequested() public {
+        vm.startPrank(user);
+        dai.approve(address(vault), 100e18);
+        vault.deposit(100e18, user);
+        vm.stopPrank();
+        aavePool.setWithdrawalFee(100);
+        vm.expectRevert("adapter returned less than expected");
+        vault.rebalance(address(compoundAdapter));
+    }
+
+    function testPerformanceFeeOnlyChargesGainsAndPreservesHighWaterMark() public {
+        address collector = address(0xCAFE);
+        vault.setFeeCollector(collector);
+        vault.setPerformanceFee(1_000);
+        vm.startPrank(user);
+        dai.approve(address(vault), 100e18);
+        vault.deposit(100e18, user);
+        vm.stopPrank();
+
+        aavePool.aToken().mint(address(aaveAdapter), 20e18);
+        vault.harvestPerformanceFee();
+        assertEq(dai.balanceOf(collector), 2e18);
+        assertEq(vault.totalAssets(), 118e18);
+        uint256 mark = vault.highWaterMarkPerShare();
+
+        aavePool.aToken().burn(address(aaveAdapter), 10e18);
+        aavePool.aToken().mint(address(aaveAdapter), 10e18);
+        vault.harvestPerformanceFee();
+        assertEq(dai.balanceOf(collector), 2e18);
+        assertEq(vault.highWaterMarkPerShare(), mark);
+    }
+
+    function testAdaptersReadAnnualizedMarketRates() public {
+        aavePool.setLiquidityRate(5e25);
+        assertEq(aaveAdapter.currentAPY(), 500);
+        compoundPool.setSupplyRate(1_585_489_599, 0);
+        assertApproxEqAbs(compoundAdapter.currentAPY(), 500, 1);
     }
 }

@@ -19,6 +19,8 @@ contract MockAToken is ERC20 {
 contract MockAavePool {
     MockAToken public aToken;
     IERC20 public underlying;
+    uint128 public currentLiquidityRate;
+    uint16 public withdrawalFeeBps;
 
     constructor(address underlying_) {
         underlying = IERC20(underlying_);
@@ -32,7 +34,16 @@ contract MockAavePool {
 
     function withdraw(address asset, uint256 amount, address to) external returns (uint256) {
         aToken.burn(msg.sender, amount);
-        IERC20(asset).transfer(to, amount);
-        return amount;
+        uint256 received = amount * (10_000 - withdrawalFeeBps) / 10_000;
+        IERC20(asset).transfer(to, received);
+        return received;
+    }
+
+    function setWithdrawalFee(uint16 feeBps) external { withdrawalFeeBps = feeBps; }
+
+    function setLiquidityRate(uint128 rate) external { currentLiquidityRate = rate; }
+
+    function getReserveData(address) external view returns (uint256, uint128, uint128) {
+        return (0, 1e27, currentLiquidityRate);
     }
 }

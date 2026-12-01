@@ -46,13 +46,21 @@ contract AaveAdapter is IStrategyAdapter {
     }
 
     uint256 public mockAPY;
+    bool public mockAPYEnabled;
 
     function setMockAPY(uint256 apy) external {
         require(msg.sender == apyAdmin, "not APY admin");
         mockAPY = apy;
     }
 
+    function setMockAPYEnabled(bool enabled) external {
+        require(msg.sender == apyAdmin, "not APY admin");
+        mockAPYEnabled = enabled;
+    }
+
     function currentAPY() external view returns (uint256) {
-        return mockAPY;
+        if (mockAPYEnabled) return mockAPY;
+        (,, uint128 liquidityRate) = AAVE_POOL.getReserveData(address(asset));
+        return uint256(liquidityRate) / 1e23; // Aave liquidity rate is annualized in ray (1e27).
     }
 }

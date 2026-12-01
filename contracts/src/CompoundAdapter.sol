@@ -42,13 +42,22 @@ contract CompoundAdapter is IStrategyAdapter {
     }
 
     uint256 public mockAPY;
+    bool public mockAPYEnabled;
 
     function setMockAPY(uint256 apy) external {
         require(msg.sender == apyAdmin, "not APY admin");
         mockAPY = apy;
     }
 
+    function setMockAPYEnabled(bool enabled) external {
+        require(msg.sender == apyAdmin, "not APY admin");
+        mockAPYEnabled = enabled;
+    }
+
     function currentAPY() external view returns (uint256) {
-        return mockAPY;
+        if (mockAPYEnabled) return mockAPY;
+        uint256 utilization = comet.getUtilization();
+        uint256 perSecondRate = comet.getSupplyRate(utilization);
+        return perSecondRate * 365 days * 10_000 / 1e18;
     }
 }

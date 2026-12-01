@@ -4,4 +4,7 @@ pragma solidity ^0.8.20;
 interface IPool {
     function supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode) external;
     function withdraw(address asset, uint256 amount, address to) external returns (uint256);
+    // The selector is identical to Aave's full ReserveData return tuple. We only
+    // decode its first three static words, which include currentLiquidityRate.
+    function getReserveData(address asset) external view returns (uint256 configuration, uint128 liquidityIndex, uint128 currentLiquidityRate);
 }
