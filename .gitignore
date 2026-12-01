@@ -2,3 +2,4 @@
 agent/.env
 contracts/.env
 frontend/.env.local
+agent/dist/
