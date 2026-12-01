@@ -12,12 +12,12 @@ npm run dev
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 
 For the vault page, configure `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`,
-`NEXT_PUBLIC_VAULT_ADDRESS`, and `NEXT_PUBLIC_DAI_ADDRESS` in `.env.local`.
-Use Sepolia testnet addresses only; the existing deployed contracts are testnet
-contracts and have not had the current source changes deployed.
+`NEXT_PUBLIC_ETH_VAULT_ADDRESS` in `.env.local` with the address of a newly
+deployed `EtherVault`. The previous vault accepts DAI and cannot accept ETH.
+The EtherVault holds native ETH and issues 1:1 shares; it does not generate yield.
 
-The dashboard has Vault and Portfolio views, amount-specific deposit and
-withdraw actions, exact DAI approval, a max amount button, and redeem-all.
+The dashboard supports native ETH deposits, withdrawals, and redeem-all without
+token approvals. Keep enough Sepolia ETH in the wallet to cover transaction gas.
 
 You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
 
