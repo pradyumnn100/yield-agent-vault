@@ -51,6 +51,8 @@ interface APYSnapshot {
   timestamp: string;
   aaveAPY: string;
   compoundAPY: string;
+  aaveIncentiveAPY?: string;
+  compoundIncentiveAPY?: string;
 }
 
 export async function assessRebalanceRisk(
@@ -65,7 +67,7 @@ export async function assessRebalanceRisk(
   const ai = new GoogleGenAI({ apiKey });
 
   const historyText = history
-    .map((h) => `${h.timestamp}: Aave=${h.aaveAPY}, Compound=${h.compoundAPY}`)
+    .map((h) => `${h.timestamp}: Aave base=${h.aaveAPY}bps + incentives=${h.aaveIncentiveAPY ?? "0"}bps, Compound base=${h.compoundAPY}bps + incentives=${h.compoundIncentiveAPY ?? "0"}bps`)
     .join("\n");
 
   const prompt = `You are the trade-quality and risk analyst for a DeFi yield-rebalancing agent. Decide whether moving from the current strategy to the candidate is a GOOD_TRADE or BAD_TRADE. Do not assume higher displayed APY means higher realized profit, and do not promise returns.
@@ -75,6 +77,8 @@ Candidate: ${candidateName} at ${candidateAPY} bps
 
 Recent APY history (most recent last):
 ${historyText || "No history yet (first cycle)"}
+
+Incentive figures are operator-supplied estimates, not verified on-chain rewards. Treat them as uncertain and discount them if their source or duration is unclear.
 
 Evaluate the APY advantage in basis points, how long it has persisted, the direction and volatility of both strategies in the supplied history, whether the advantage is a one-sample spike, and whether the expected benefit appears meaningful after operational/gas costs. Treat missing history as uncertainty, not proof of safety. A sudden jump or unstable advantage should raise risk. When evidence is weak, recommend BAD_TRADE. Keep the explanation specific to the supplied data; do not invent protocol facts.
 

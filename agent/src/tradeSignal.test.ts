@@ -26,6 +26,18 @@ test("checks the selected candidate in either strategy direction", () => {
   assert.equal(hasPersistentOutperformance("Compound", compoundAdvantage, 50n), true);
 });
 
+test("includes supplied incentive estimates when comparing effective APY", () => {
+  const withIncentives: APYSnapshot[] = [1, 2, 3].map((n) => ({
+    timestamp: String(n),
+    aaveAPY: "300",
+    compoundAPY: "400",
+    aaveIncentiveAPY: "150",
+    compoundIncentiveAPY: "0",
+  }));
+  assert.equal(hasPersistentOutperformance("Aave", withIncentives, 50n), true);
+  assert.equal(hasPersistentOutperformance("Aave", withIncentives.map(({ timestamp, aaveAPY, compoundAPY }) => ({ timestamp, aaveAPY, compoundAPY })), 50n), false);
+});
+
 test("fails closed on malformed APY values or invalid configuration", () => {
   assert.equal(hasPersistentOutperformance("Aave", [{ timestamp: "1", aaveAPY: "1e3", compoundAPY: "1" }], 0n), false);
   assert.equal(hasPersistentOutperformance("Aave", stableAdvantage, -1n), false);

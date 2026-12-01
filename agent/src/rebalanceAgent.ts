@@ -19,6 +19,8 @@ interface CycleResult {
   activeStrategy: string;
   aaveAPY: string;
   compoundAPY: string;
+  aaveIncentiveAPY?: string;
+  compoundIncentiveAPY?: string;
   decision: "REBALANCE" | "HOLD" | "VETOED_BY_LLM";
   llmAssessment?: RiskAssessment;
   txHash?: string;
@@ -74,6 +76,9 @@ async function runOnce(
   const timestamp = new Date().toISOString();
 
   try {
+    const aaveIncentiveAPY = BigInt(process.env.AAVE_INCENTIVE_APY_BPS ?? "0");
+    const compoundIncentiveAPY = BigInt(process.env.COMPOUND_INCENTIVE_APY_BPS ?? "0");
+    if (aaveIncentiveAPY < 0n || compoundIncentiveAPY < 0n) throw new Error("incentive estimates cannot be negative");
     const [activeStrategy, aaveAPY, compoundAPY] = await Promise.all([
       vault.activeStrategy!(),
       aaveAdapter.currentAPY!(),
@@ -83,7 +88,7 @@ async function runOnce(
     console.log(`[${timestamp}] Active: ${activeStrategy} | Aave: ${aaveAPY} | Compound: ${compoundAPY}`);
 
     const priorHistory = [...history];
-    history.push({ timestamp, aaveAPY: aaveAPY.toString(), compoundAPY: compoundAPY.toString() });
+    history.push({ timestamp, aaveAPY: aaveAPY.toString(), compoundAPY: compoundAPY.toString(), aaveIncentiveAPY: aaveIncentiveAPY.toString(), compoundIncentiveAPY: compoundIncentiveAPY.toString() });
     if (history.length > MAX_HISTORY) history.shift();
 
     const isAaveActive = activeStrategy.toLowerCase() === aaveAdapterAddress.toLowerCase();
@@ -91,9 +96,11 @@ async function runOnce(
     if (!isAaveActive && !isCompoundActive) {
       throw new Error("active strategy is not one of the configured adapters");
     }
-    const currentAPY = isAaveActive ? aaveAPY : compoundAPY;
+    const aaveEffectiveAPY = aaveAPY + aaveIncentiveAPY;
+    const compoundEffectiveAPY = compoundAPY + compoundIncentiveAPY;
+    const currentAPY = isAaveActive ? aaveEffectiveAPY : compoundEffectiveAPY;
     const candidateAddress = isAaveActive ? compoundAdapterAddress : aaveAdapterAddress;
-    const candidateAPY = isAaveActive ? compoundAPY : aaveAPY;
+    const candidateAPY = isAaveActive ? compoundEffectiveAPY : aaveEffectiveAPY;
     const candidateName: StrategyName = isAaveActive ? "Compound" : "Aave";
     const currentName = isAaveActive ? "Aave" : "Compound";
 
@@ -102,6 +109,8 @@ async function runOnce(
       activeStrategy,
       aaveAPY: aaveAPY.toString(),
       compoundAPY: compoundAPY.toString(),
+      aaveIncentiveAPY: aaveIncentiveAPY.toString(),
+      compoundIncentiveAPY: compoundIncentiveAPY.toString(),
       decision: "HOLD",
     };
 
