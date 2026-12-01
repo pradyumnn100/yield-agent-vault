@@ -34,7 +34,7 @@ function appendLog(entry: CycleResult) {
 }
 
 function startActivityServer() {
-  const port = Number(process.env.AGENT_ACTIVITY_PORT ?? 8787);
+  const port = Number(process.env.PORT ?? process.env.AGENT_ACTIVITY_PORT ?? 8787);
   const allowedOrigin = process.env.AGENT_ACTIVITY_ORIGIN;
   const server = createServer((req, res) => {
     if (req.url !== "/activity" || req.method !== "GET") {

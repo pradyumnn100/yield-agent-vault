@@ -33,7 +33,7 @@ contract VaultForkTest is Test {
 
         assertEq(address(aave.asset()), address(asset));
         assertEq(aave.vault(), address(vault));
-        assertEq(compound.asset(), address(asset));
+        assertEq(address(compound.asset()), address(asset));
         assertEq(compound.vault(), address(vault));
         // Exercise the real protocol rate and balance selectors. This verifies ABI compatibility;
         // protocol-specific deposit/withdraw behavior still needs market-specific funded fork tests.
