@@ -12,7 +12,7 @@ const MIN_LLM_CONFIDENCE = 0.75;
 const MAX_LLM_RISK_SCORE = 30;
 const MAX_HISTORY = 10;
 const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS ?? 60_000);
-const LOG_PATH = path.join(__dirname, "..", "logs", "rebalance-log.jsonl");
+const LOG_PATH = process.env.AGENT_LOG_PATH ?? path.join(__dirname, "..", "logs", "rebalance-log.jsonl");
 
 interface CycleResult {
   timestamp: string;
