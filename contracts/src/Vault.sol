@@ -47,7 +47,11 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard, Pausable {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(PAUSER_ROLE, msg.sender);
         highWaterMarkPerShare = 1e18;
-        if (strategy_ != address(0)) _validateStrategy(strategy_);
+        if (strategy_ != address(0)) {
+            _validateStrategy(strategy_);
+            isApprovedStrategy[strategy_] = true;
+            emit StrategyApproved(strategy_);
+        }
         activeStrategy = IStrategyAdapter(strategy_);
     }
 
