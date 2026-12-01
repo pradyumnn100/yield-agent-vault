@@ -2,7 +2,9 @@ import { getDefaultConfig } from '@rainbow-me/rainbowkit';
 import { sepolia } from 'wagmi/chains';
 import { fallback, http } from 'viem';
 
+const configuredSepoliaRpc = process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL;
 const sepoliaTransport = fallback([
+  ...(configuredSepoliaRpc ? [http(configuredSepoliaRpc)] : []),
   http('https://ethereum-sepolia-rpc.publicnode.com'),
   http(),
 ]);
