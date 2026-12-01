@@ -796,3 +796,111 @@
   .quickAmounts { gap: 4px; }
   .quickAmounts button { padding: 5px 7px; }
 }
+
+/* Refined mineral palette: paper, ink, cobalt, and pale periwinkle. */
+.page {
+  --ink: #1d2638;
+  --muted: #747d8e;
+  --line: #e4e6eb;
+  --green: #405bd7;
+  --green-dark: #2f46b1;
+  --green-soft: #edf0ff;
+  --paper: #f6f5f1;
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 85% 4%, #e9edff 0, transparent 24%),
+    radial-gradient(ellipse at 4% 38%, #e9f1ed 0, transparent 22%),
+    var(--paper);
+}
+.topbar { border-color: #e1e3e8; }
+.brand { color: #1d2638; }
+.brandMark { color: #fff; background: linear-gradient(145deg, #6980ee, #3d57d0); box-shadow: 0 5px 14px #435ed137; }
+.networkPill, .assetBadge { color: #687285; background: #fff; border-color: #e1e4ea; }
+.networkReady { color: #354eaf; background: #edf0ff; border-color: #dce2ff; }
+.networkWarning { color: #946a2a; background: #fff6e7; border-color: #f0dfbd; }
+.hero {
+  color: #f7f9ff;
+  border-color: #33465d;
+  background: radial-gradient(ellipse at 76% 46%, #425b78 0, #273b53 33%, #192c42 72%);
+  box-shadow: 0 20px 55px #26385322, inset 0 1px #ffffff12;
+}
+.hero::after { opacity: .11; background-image: radial-gradient(#e7edff 0.65px, transparent 0.65px); }
+.hero .eyebrow { color: #bac8ff; }
+.heroCopy { color: #c2ccdb; }
+.heroNote { color: #d3dbea; }
+.heroNote i, .liveTag i { background: #8de1c1; box-shadow: 0 0 10px #8de1c1a0; }
+.orbitHalo { background: radial-gradient(circle, #8aa6ff35 0, #80d7c31a 36%, transparent 69%); }
+.orbitCore { color: #f7f8ff; background: linear-gradient(145deg, #aebaff, #566fe4 72%); border-color: #d2d8ff90; box-shadow: 0 0 50px #7189f066, inset 0 2px 3px #ffffffaa; }
+.orbitRing { border-color: #d8e0fa56; }
+.orbitRingTwo { border-color: #9ddacb5a; }
+.orbitPebble { color: #3347a9; background: linear-gradient(145deg, #fff, #dfe5ff); border-color: #ffffff9c; box-shadow: 0 0 22px #c3ceff55; }
+.pebbleThree { background: #9de0d0; }
+.statCard, .panel, .actionCard, .portfolioCard, .noticeCard, .portfolioPage {
+  border-color: #e3e5e9;
+  background: #fff;
+  box-shadow: 0 8px 26px #26344a0a, 0 1px 2px #26344a08;
+}
+.statCard::after { border-color: #526de41a; box-shadow: 0 0 0 14px #526de40a, 0 0 0 29px #526de406; }
+.statLabel { color: #818a9b; }
+.statCard strong, .portfolioCard strong { color: #202a3d; }
+.statCard strong small, .portfolioCard strong small { color: #788297; }
+.statHint, .portfolioCard > span { color: #788297; }
+.panelHeading h2, .actionHeading h2, .portfolioTitle h2 { color: #202a3d; }
+.detailRows > div { border-color: #eceef1; }
+.detailRows > div span { color: #707b8e; }
+.detailRows > div strong { color: #28344a; }
+.actionCard { border-color: #dfe3ed; background: linear-gradient(160deg, #fff, #fbfbfd); box-shadow: 0 12px 34px #26344a10; }
+.modeSwitch { background: #f0f1f5; }
+.modeButton, .modeActive { color: #778195; }
+.modeActive { color: #3149b7; background: #fff; box-shadow: 0 2px 8px #25345517; }
+.amountInputWrap { border-color: #dfe3eb; background: #fff; }
+.amountInputWrap:focus-within { border-color: #667be0; box-shadow: 0 0 0 3px #6279df1a; }
+.amountInputWrap input { color: #202a3d; }
+.amountInputWrap input::placeholder { color: #b3bac7; }
+.amountInputWrap > span { color: #64718a; }
+.balanceLine { color: #747f91; }
+.balanceLine button, .txLink { color: #405bd7; }
+.primaryButton { color: #fff; background: linear-gradient(110deg, #536de2, #3f59ce); box-shadow: 0 6px 16px #425dd32b; }
+.primaryButton:hover:not(:disabled) { color: #fff; background: #344ebf; }
+.secondaryAction, .secondaryButton { color: #37445d; background: #fff; border-color: #e0e4eb; }
+.secondaryAction:hover, .secondaryButton:hover { border-color: #c4cdeb; background: #f8f9ff; }
+.quickAmounts > span { color: #8b93a1; }
+.quickAmounts button { color: #526080; border-color: #e0e4ee; background: #f7f8fc; }
+.quickAmounts button:hover:not(:disabled) { color: #fff; background: #526bd8; }
+.inlineHint { color: #697488; background: #f4f5f8; }
+.successState { color: #287052; background: #eaf6f0; }
+.transactionState { color: #84662d; background: #fff7e9; }
+.errorText, .errorState { color: #a64242; }
+.errorState { background: #fff0ef; }
+.footer { border-color: #e1e4e9; color: #858d9a; }
+.reserveCard, .activityPanel { border-color: #e1e4ec; background: #fff; box-shadow: 0 8px 26px #26344a0a; }
+.reserveCard { background: linear-gradient(112deg, #fff 0%, #f6f7ff 66%, #eef1ff 100%); }
+.reserveCard::before { opacity: .2; background-image: linear-gradient(#6379d510 1px, transparent 1px), linear-gradient(90deg, #6379d510 1px, transparent 1px); }
+.reserveCopy h2 { color: #202a3d; }
+.reserveCopy > p:not(.eyebrow) { color: #7b8495; }
+.reserveValue { color: #405bd7; }
+.reserveValue span { color: #7d879a; }
+.reserveOrb { border-color: #7387e45a; background: radial-gradient(circle at 50% 47%, #8095ed2b, #798ce90d 59%, transparent 60%); box-shadow: 0 0 42px #566de41a, inset 0 0 34px #7188e414; }
+.reserveOrb::before, .reserveOrb::after { border-color: #7085e447; }
+.reserveOrb::after { border-color: #79c5b54d; }
+.reserveOrbit { color: #fff; background: linear-gradient(145deg, #8295ef, #4c65d4); box-shadow: 0 0 30px #586fe44d; }
+.reserveDot { border-color: #fff; background: #76cbb5; box-shadow: 0 0 11px #76cbb58a; }
+.activityHeader .eyebrow { color: #5069d2; }
+.activityHeader h2 { color: #202a3d; }
+.liveTag { color: #347257; border-color: #d8eee3; background: #f0f8f3; }
+.activityItem { border-color: #eceef2; }
+.activityName strong { color: #344057; }
+.activityName small { color: #8a93a1; }
+.activityAmount { color: #344057; }
+.activityArrow { color: #7886ac; }
+.depositIcon { color: #347257; background: #eaf6f0; }
+.withdrawIcon { color: #425fc1; background: #eef1ff; }
+.activityEmpty { border-color: #eceef2; color: #7c8697; }
+.activityEmpty span { color: #536dd6; }
+.networkBanner { border-color: #f0dfbd; background: #fff8ec; }
+.networkBanner strong { color: #554329; }
+.networkBanner span { color: #847450; }
+.noticeCard code { color: #354eaf; background: #edf0ff; }
+@media (max-width: 580px) {
+  .hero { background: radial-gradient(ellipse at 70% 90%, #3d5570 0, #243950 36%, #192c42 78%); }
+}
