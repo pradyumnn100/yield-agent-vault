@@ -49,6 +49,8 @@ contract DeployPhase3 is Script {
         vault.proposeStrategy(address(compoundAdapter));
         vault.grantRole(vault.AGENT_ROLE(), agentAddress);
         if (vm.envOr("USE_MOCK_APY", false)) {
+            aaveAdapter.setMockAPY(vm.envOr("MOCK_AAVE_APY_BPS", uint256(0)));
+            compoundAdapter.setMockAPY(vm.envOr("MOCK_COMPOUND_APY_BPS", uint256(0)));
             aaveAdapter.setMockAPYEnabled(true);
             compoundAdapter.setMockAPYEnabled(true);
         }
