@@ -7,8 +7,8 @@ import {AaveAdapter} from "../src/AaveAdapter.sol";
 import {MockAavePool, MockAToken} from "./mocks/MockAavePool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") {
+contract MockAsset is ERC20 {
+    constructor() ERC20("Mock Asset", "mASSET") {
         _mint(msg.sender, 1_000_000e18);
     }
 }
@@ -17,23 +17,23 @@ contract VaultAaveLocalMockTest is Test {
     Vault vault;
     AaveAdapter adapter;
     MockAavePool pool;
-    MockDAI dai;
+    MockAsset asset;
     address user = address(0xBEEF);
 
     function setUp() public {
-        dai = new MockDAI();
-        pool = new MockAavePool(address(dai));
+        asset = new MockAsset();
+        pool = new MockAavePool(address(asset));
 
-        vault = new Vault(dai, "Yield Vault DAI", "yvDAI", address(0));
-        adapter = new AaveAdapter(address(dai), address(pool.aToken()), address(vault), address(pool));
+        vault = new Vault(asset, "Yield Vault ETH", "yvETH", address(0));
+        adapter = new AaveAdapter(address(asset), address(pool.aToken()), address(vault), address(pool));
         vault.setStrategy(address(adapter));
 
-        dai.transfer(user, 1_000e18);
+        asset.transfer(user, 1_000e18);
     }
 
     function testDepositAndWithdraw() public {
         vm.startPrank(user);
-        dai.approve(address(vault), 100e18);
+        asset.approve(address(vault), 100e18);
         vault.deposit(100e18, user);
         vm.stopPrank();
 
@@ -44,7 +44,7 @@ contract VaultAaveLocalMockTest is Test {
         vault.redeem(vault.balanceOf(user), user, user);
         vm.stopPrank();
 
-        assertEq(dai.balanceOf(user), 1_000e18);
-        console.log("User balance after withdraw:", dai.balanceOf(user));
+        assertEq(asset.balanceOf(user), 1_000e18);
+        console.log("User balance after withdraw:", asset.balanceOf(user));
     }
 }

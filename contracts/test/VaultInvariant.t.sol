@@ -7,26 +7,26 @@ import {AaveAdapter} from "../src/AaveAdapter.sol";
 import {MockAavePool} from "./mocks/MockAavePool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") {
+contract MockAsset is ERC20 {
+    constructor() ERC20("Mock Asset", "mASSET") {
         _mint(msg.sender, 10_000_000e18);
     }
 }
 
 contract VaultHandler is Test {
     Vault public vault;
-    MockDAI public dai;
+    MockAsset public asset;
     address[] public actors;
 
-    constructor(Vault _vault, MockDAI _dai, address[] memory _actors) {
+    constructor(Vault _vault, MockAsset _dai, address[] memory _actors) {
         vault = _vault;
-        dai = _dai;
+        asset = _dai;
         actors = _actors;
     }
 
     function deposit(uint256 actorSeed, uint256 amount) external {
         address actor = actors[actorSeed % actors.length];
-        amount = bound(amount, 0, dai.balanceOf(actor));
+        amount = bound(amount, 0, asset.balanceOf(actor));
         if (amount == 0) return;
         vm.prank(actor);
         vault.deposit(amount, actor);
@@ -47,25 +47,25 @@ contract VaultInvariantTest is Test {
     Vault vault;
     AaveAdapter adapter;
     MockAavePool pool;
-    MockDAI dai;
+    MockAsset asset;
     VaultHandler handler;
 
     function setUp() public {
-        dai = new MockDAI();
-        pool = new MockAavePool(address(dai));
-        vault = new Vault(dai, "Yield Vault DAI", "yvDAI", address(0));
-        adapter = new AaveAdapter(address(dai), address(pool.aToken()), address(vault), address(pool));
+        asset = new MockAsset();
+        pool = new MockAavePool(address(asset));
+        vault = new Vault(asset, "Yield Vault ETH", "yvETH", address(0));
+        adapter = new AaveAdapter(address(asset), address(pool.aToken()), address(vault), address(pool));
         vault.setStrategy(address(adapter));
 
         address[] memory actors = new address[](3);
         for (uint256 i = 0; i < 3; i++) {
             actors[i] = address(uint160(0x1000 + i));
-            dai.transfer(actors[i], 100_000e18); // test contract holds the supply, funds actors directly
+            asset.transfer(actors[i], 100_000e18); // test contract holds the supply, funds actors directly
             vm.prank(actors[i]);
-            dai.approve(address(vault), type(uint256).max);
+            asset.approve(address(vault), type(uint256).max);
         }
 
-        handler = new VaultHandler(vault, dai, actors);
+        handler = new VaultHandler(vault, asset, actors);
         targetContract(address(handler));
     }
 

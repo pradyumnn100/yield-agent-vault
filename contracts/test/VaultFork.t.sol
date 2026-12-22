@@ -15,7 +15,7 @@ contract VaultForkTest is Test {
         if (!vm.envOr("RUN_FORK_TESTS", false)) return;
 
         vm.createSelectFork(vm.envString("FORK_RPC_URL"));
-        IERC20 asset = IERC20(vm.envAddress("FORK_ASSET_ADDRESS"));
+        IERC20 asset = IERC20(vm.envAddress("FORK_WETH_ADDRESS"));
         address pool = vm.envAddress("FORK_AAVE_POOL_ADDRESS");
         address aToken = vm.envAddress("FORK_AAVE_ATOKEN_ADDRESS");
         address comet = vm.envAddress("FORK_COMET_ADDRESS");
@@ -24,9 +24,9 @@ contract VaultForkTest is Test {
         assertGt(pool.code.length, 0, "Aave pool missing");
         assertGt(aToken.code.length, 0, "aToken missing");
         assertGt(comet.code.length, 0, "Comet market missing");
-        assertEq(vm.envAddress("FORK_ASSET_ADDRESS"), IComet(comet).baseToken(), "Comet base token must match vault asset");
+        assertEq(vm.envAddress("FORK_WETH_ADDRESS"), IComet(comet).baseToken(), "Comet base token must match vault WETH");
 
-        Vault vault = new Vault(asset, "Fork Vault", "fvDAI", address(0));
+        Vault vault = new Vault(asset, "Fork Vault", "fvETH", address(0));
         AaveAdapter aave = new AaveAdapter(address(asset), aToken, address(vault), pool);
         CompoundAdapter compound = new CompoundAdapter(address(asset), comet, address(vault));
         vault.setStrategy(address(aave));
@@ -48,7 +48,7 @@ contract VaultForkTest is Test {
         vault.redeem(vault.balanceOf(address(this)), address(this), address(this));
         assertGe(asset.balanceOf(address(this)), amount, "Aave fork round trip lost principal");
 
-        Vault compoundVault = new Vault(asset, "Fork Comet Vault", "fcDAI", address(0));
+        Vault compoundVault = new Vault(asset, "Fork Comet Vault", "fcETH", address(0));
         CompoundAdapter compoundRoundTrip = new CompoundAdapter(address(asset), comet, address(compoundVault));
         compoundVault.setStrategy(address(compoundRoundTrip));
         asset.approve(address(compoundVault), amount);

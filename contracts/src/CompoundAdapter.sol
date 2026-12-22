@@ -23,6 +23,7 @@ contract CompoundAdapter is IStrategyAdapter {
         require(asset_ != address(0) && comet_ != address(0) && vault_ != address(0), "zero address");
         asset = IERC20(asset_);
         comet = IComet(comet_);
+        require(comet.baseToken() == asset_, "Comet base asset mismatch");
         vault = vault_;
         apyAdmin = msg.sender;
     }

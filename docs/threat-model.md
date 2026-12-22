@@ -2,14 +2,14 @@
 
 ## Scope
 
-This review covers the ERC-4626 vault, adapter boundary, off-chain keeper, and web dashboard in this repository. The current Sepolia deployment script creates mock DAI and mock markets; this document is not an audit and does not establish production safety.
+This review covers the ERC-4626 vault, adapter boundary, off-chain keeper, and web dashboard in this repository. The current Sepolia deployment script creates MockWETH and mock markets; this document is not an audit and does not establish production safety.
 
 ## Assets and trust boundaries
 
-- Deposited DAI, vault shares, and accrued strategy balances.
+- Deposited native ETH (wrapped to WETH), vault shares, and accrued strategy balances.
 - Fee collector proceeds and administrator-controlled parameters.
 - Agent signer funds and its `AGENT_ROLE` authority.
-- RPC, Gemini assessment, optional incentive estimates, and the JSONL activity feed.
+- RPC, Gemini assessment, optional incentive estimates, and the local JSONL log and Supabase activity table.
 - Wallet-signed frontend transactions; frontend values and displayed rates are not authoritative.
 
 ## Roles and privileged actions
@@ -29,11 +29,11 @@ Use separate operational identities, a multisig for admin, and a tightly funded 
 - Excessive user exposure: deposit cap and pause controls. An unset cap (`0`) means uncapped; verify deployment parameters on-chain.
 - Fee/accounting abuse: flat withdrawal fee is capped; performance fee is charged only above a per-share high-water mark and is capped. Fee code needs independent review for rounding, losses, deposits, partial exits, direct donations, and strategy losses.
 - Oracle/rate manipulation: current Aave and Comet reads are protocol rate fields, but rates can move and omit reward emissions. Manual incentive estimates may be stale or false. Agent decisions must fail closed if rate calls or history validation fail.
-- Secret or activity-log exposure: browser bundle contains public RPC and WalletConnect identifiers only. Agent and deployer keys must remain server-side. Activity feed intentionally returns recent decision data without secrets.
+- Secret or activity-log exposure: browser bundle contains public RPC and WalletConnect identifiers only. Agent, deployer, and Supabase service-role keys must remain server-side. The API route returns recent decision data for only the configured vault.
 
 ## Known limitations and residual risks
 
-- Included deployment is mock-only and yields no real protocol interest. Faucet DAI has no external value.
+- Included deployment is mock-only and yields no real protocol interest. MockWETH is backed by the native ETH deposited in this demo.
 - Compound adapter accounting uses Comet `balanceOf`, which reflects the Comet base asset position. Verify the selected market's base asset matches the vault asset before deployment; collateral-token positions need different accounting.
 - Incentive APY is an operator estimate, not live emissions accounting. The UI/agent must label it as estimated.
 - Vault loss checks cannot prevent loss from a compromised protocol, token depeg, pause/admin compromise, chain failure, or a malicious approved adapter that stays within the configured tolerance.

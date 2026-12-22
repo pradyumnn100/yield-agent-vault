@@ -10,7 +10,7 @@ const sepoliaTransport = fallback([
 ]);
 
 export const config = getDefaultConfig({
-  appName: 'Yield Vault',
+  appName: 'ETH Yield Vault',
   projectId: process.env.NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID as string,
   chains: [sepolia],
   transports: {

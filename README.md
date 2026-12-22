@@ -1,58 +1,64 @@
-# Yield Agent Vault
+# ETH Yield Agent Vault
 
-Sepolia testnet demonstration of an ERC-4626 DAI vault, Aave and Compound strategy adapters, and an off-chain rebalance agent. The included deployment script deploys **mock DAI and mock markets**. It is for testing the end-to-end flow only; it does not produce real protocol yield and must not hold real funds.
+Sepolia demonstration of a native ETH vault with WETH-backed Aave and Compound adapters, an off-chain rebalance agent, and Supabase activity storage. The included deployment script uses **MockWETH and mock markets**; this is an integration demo, does not earn real protocol yield, and must not hold real funds.
 
-## Current architecture
+## Asset flow
 
-- `contracts/src/Vault.sol` is the DAI ERC-4626 vault. It has role-gated pausing for deposits, minting, and rebalances while allowing exits, an early-user deposit cap, rebalance amount and cooldown limits, an asset-loss check around rebalances, withdrawal fees, and a gain-only performance fee with a high-water mark.
-- The initial adapter is whitelisted by `setStrategy()` only while the vault has no shares. Later adapters use the proposal and one-hour timelock flow.
-- `AaveAdapter` reads Aave's reserve liquidity rate (ray, converted to annualized basis points). `CompoundAdapter` reads Comet's supply rate (per-second rate, annualized to basis points). Adapter mock APY values are disabled by default and can be enabled by the adapter deployer for tests.
-- `frontend/` is the Sepolia DAI dashboard. Deposits check allowance and guide the user through approval when needed. The mock DAI faucet gives 1,000 DAI once per wallet per day.
-- `agent/` polls rates, keeps a rolling history, asks Gemini for a risk assessment, and appends decisions to JSONL. Optional incentive APY estimates are operator-supplied and are not verified on-chain. Its `/activity` endpoint serves recent log entries; the Next.js API route proxies it same-origin.
+1. A user sends native ETH to `EtherVault.depositETH`.
+2. The vault wraps the ETH as WETH and deposits that WETH into its active strategy adapter.
+3. Aave and Compound adapters supply WETH to their configured markets.
+4. On exit, the vault withdraws WETH, unwraps it, and sends native ETH to the user.
 
-## Local setup
+The ERC-4626 share accounting asset is WETH (18 decimals), so all `totalAssets` and share values are ETH-denominated. Direct WETH ERC-4626 calls remain inherited for compatibility, while the frontend uses native ETH entry and exit functions.
 
-Copy `agent/.env.example` to `agent/.env`, `frontend/.env.example` to `frontend/.env.local`, and `contracts/.env.example` to `contracts/.env`. Never commit those files. Install dependencies in `agent/` and `frontend/`; Foundry dependencies are in `contracts/lib`.
+## Repo components
 
-Frontend variables:
+- `contracts/src/EtherVault.sol`: native ETH entry and exit over the hardened ERC-4626 WETH vault.
+- `contracts/src/Vault.sol`: access control, pause, timelocked strategy approval, deposit cap, rebalance limit/cooldown/loss bound, withdrawal fee, and high-water-mark performance fee.
+- `contracts/src/AaveAdapter.sol` and `CompoundAdapter.sol`: WETH-compatible strategy adapters with live base rate reads and an explicit test-only mock-rate flag.
+- `frontend/`: native ETH dashboard, wallet network switch, max/quick amounts, transaction refresh, chain activity, and Supabase-backed agent activity.
+- `agent/`: rate polling and rebalance agent. It writes its decision log locally and inserts each decision into Supabase.
+- `supabase/migrations/`: database schema. The server route and agent access it with a private service-role key; it is not sent to the browser.
 
-- `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`
-- `NEXT_PUBLIC_SEPOLIA_RPC_URL` (use an Alchemy Sepolia URL with an origin/referrer restriction for the production domain)
-- `NEXT_PUBLIC_VAULT_ADDRESS`
-- `NEXT_PUBLIC_DAI_ADDRESS`
-- `AGENT_ACTIVITY_URL` (server-only URL ending in `/activity`; do not use a `NEXT_PUBLIC_` prefix)
+## Environment setup
 
-The wallet project must allow the Vercel production and preview origins. Never put `GEMINI_API_KEY`, `AGENT_PRIVATE_KEY`, or a deployer key in Vercel frontend environment variables.
+Copy `contracts/.env.example`, `agent/.env.example`, and `frontend/.env.example` to their corresponding ignored `.env` files. Do not reuse private keys exposed in screenshots or git history.
+
+The frontend needs `NEXT_PUBLIC_WALLET_CONNECT_PROJECT_ID`, `NEXT_PUBLIC_SEPOLIA_RPC_URL`, and `NEXT_PUBLIC_VAULT_ADDRESS`. The RPC URL is included in browser code, so restrict it to your app domains. The Next API route needs server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`.
+
+The agent needs its RPC URL, private signer key, vault and adapter addresses, Gemini key, plus server-only `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Never use `NEXT_PUBLIC_` for a secret. Set the wallet project’s allowed origins to your Vercel domains.
+
+## Supabase
+
+Create a Supabase project and apply [`supabase/migrations/202612020001_agent_activity.sql`](supabase/migrations/202612020001_agent_activity.sql). Add the project URL and service-role key to `agent/.env` and to Vercel’s **server-side** environment for the frontend. The API route filters reads to `NEXT_PUBLIC_VAULT_ADDRESS`; RLS is enabled and there are no public table policies.
+
+See [`supabase/README.md`](supabase/README.md) for setup and key handling.
 
 ## Sepolia mock deployment
 
-The current `DeployPhase3.s.sol` deploys mock assets and pool contracts. Use newly generated, funded Sepolia test wallets; do not reuse keys that were exposed in screenshots or git history. Configure the contract and agent environment from the `.env.example` files, then run from `contracts/`:
+`DeployEtherVault.s.sol` defaults to deploying MockWETH and mock pools. Use newly generated Sepolia wallets and run from `contracts/`:
 
 ```sh
 source .env
-forge script script/DeployPhase3.s.sol:DeployPhase3 --rpc-url "$SEPOLIA_RPC_URL" --broadcast
+forge script script/DeployEtherVault.s.sol:DeployEtherVault --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-Save the printed DAI, vault, and adapter addresses in the ignored local environment files. Wait at least one hour before approving the newly proposed adapters:
+Save the printed MockWETH, vault, and adapter addresses in ignored environment files. The initial Aave adapter is approved during bootstrap. Wait at least one hour, then approve the proposed Compound adapter:
 
 ```sh
 forge script script/ApproveStrategies.s.sol:ApproveStrategies --rpc-url "$SEPOLIA_RPC_URL" --broadcast
 ```
 
-The deployment script defaults to a 50 bps withdrawal fee, a 1,000 bps performance fee, a 100,000 DAI cap, a one-hour rebalance cooldown, and 100 bps maximum loss on rebalance. `FEE_COLLECTOR`, `WITHDRAWAL_FEE_BPS`, and `PERFORMANCE_FEE_BPS` may be configured. Assign `AGENT_ROLE` to a newly generated agent wallet. `USE_MOCK_APY=true` enables explicitly configured mock rates; do not represent these as market rates.
+The mock deploy defaults to a 50 bps withdrawal fee, 1,000 bps performance fee, 100,000 ETH deposit cap, one-hour rebalance cooldown, and 100 bps maximum rebalance loss. `USE_MOCK_APY=true` enables configured mock rates; never present them as market rates. Users can fund the demo by depositing Sepolia ETH directly.
 
-After deployment, set `NEXT_PUBLIC_VAULT_ADDRESS` and `NEXT_PUBLIC_DAI_ADDRESS` in `frontend/.env.local` and Vercel. Set the agent's addresses in `agent/.env`. Deploy `frontend/` from Vercel with Root Directory `frontend`. Deploy `agent/` to an always-on host and set its activity URL as the Vercel server-side `AGENT_ACTIVITY_URL`. Check the frontend on the deployed domain: connect a Sepolia wallet, use the faucet, deposit through the approval flow, confirm updated totals, withdraw/redeem, inspect the activity panel, and confirm network switching/errors.
+For a real market configuration, set `USE_MOCK_MARKETS=false` and provide `WETH_ADDRESS`, `AAVE_POOL_ADDRESS`, `AWETH_ADDRESS`, and `COMPOUND_COMET_ADDRESS`. Deployment checks that the Comet base token matches WETH and the Aave reserve reports the supplied aToken. Verify protocol support and liquidity for the same WETH on the chosen chain before broadcasting. Set Vercel's `NEXT_PUBLIC_IS_MOCK_DEPLOYMENT=false` only for a deployment configured with real markets.
 
-The RPC contract artifacts and addresses in `contracts/broadcast/` describe previous deployments. They are historical records, not the addresses to publish for a redeployment. Build the always-on keeper from `agent/Dockerfile`; mount persistent storage and set `AGENT_LOG_PATH` if the host has ephemeral disks.
+Set the new vault address in `frontend/.env.local`, `agent/.env`, and Vercel. Set the WETH-backed adapter addresses in `agent/.env`. The database migration must be applied before the agent starts. For Vercel use Root Directory `frontend`; set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as server-only variables. Do not put the agent or deployer private key in the frontend project.
 
-## Production readiness work
+The broadcast files in `contracts/broadcast/` are historical deployment records and still include the previous DAI deployment. Do not reuse those addresses for this ETH deployment.
 
-Before any real funds are considered:
+## Verification and remaining market work
 
-1. Replace mock token and pools with verified real market contracts on the selected chain. Check token compatibility, Comet base asset semantics, decimals, rate units, and reward emission sources.
-2. Configure incentive estimates from a monitored, auditable source; the current agent fields are manual estimates and must not be treated as verified rewards.
-3. Run the opt-in fork checks with real addresses and RPC access, add protocol-specific transaction tests, and reconcile adapter accounting against the live protocols.
-4. Complete the threat model in `docs/threat-model.md`, obtain an independent audit, and fix findings.
-5. Use a multisig for admin roles and a managed or hardware-backed agent signer. Add monitoring, key rotation, and spending alerts.
+Run `forge test` in `contracts/`, `npm test && npm run build` in `agent/`, and `npm run lint && npm run build` in `frontend/`.
 
-Do not deploy the mock script to mainnet or use it for real funds.
+The demo pools are mocks and cannot accrue real yield. A real deployment must use a WETH address supported by both selected markets on the target chain; confirm Comet’s base token matches the vault’s WETH, verify Aave’s WETH reserve/aToken, and run the opt-in fork tests against those exact addresses. Incentive APY inputs are operator estimates, not verified rewards. Complete the threat model, fork tests, and independent audit before any real funds are used.

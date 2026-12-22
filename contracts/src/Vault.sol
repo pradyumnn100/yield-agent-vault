@@ -271,7 +271,7 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard, Pausable {
         emit Withdraw(caller, receiver, owner, netAssets, shares);
     }
 
-    function _collectPerformanceFee() private {
+    function _collectPerformanceFee() internal {
         uint256 supply = totalSupply();
         if (supply == 0) return;
         uint256 assets = totalAssets();
@@ -288,7 +288,7 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard, Pausable {
         _updateHighWaterMark();
     }
 
-    function _updateHighWaterMark() private {
+    function _updateHighWaterMark() internal {
         uint256 supply = totalSupply();
         if (supply == 0) {
             highWaterMarkPerShare = 1e18;
@@ -298,14 +298,18 @@ contract Vault is ERC4626, AccessControl, ReentrancyGuard, Pausable {
         if (current > highWaterMarkPerShare) highWaterMarkPerShare = current;
     }
 
-    function _feeOn(uint256 grossAssets) private view returns (uint256) {
+    function _feeOn(uint256 grossAssets) internal view returns (uint256) {
         return Math.mulDiv(grossAssets, withdrawalFeeBps, 10_000);
     }
 
-    function _grossUpForFee(uint256 netAssets) private view returns (uint256) {
+    function _grossUpForFee(uint256 netAssets) internal view returns (uint256) {
         if (withdrawalFeeBps == 0) return netAssets;
         uint256 feeDenominator = 10_000 - withdrawalFeeBps;
         return Math.mulDiv(netAssets, 10_000, feeDenominator, Math.Rounding.Ceil);
+    }
+
+    function _grossRedeemAssets(uint256 shares) internal view returns (uint256) {
+        return super.previewRedeem(shares);
     }
 
     function _validateStrategy(address strategy) private view {

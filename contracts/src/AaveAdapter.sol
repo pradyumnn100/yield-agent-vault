@@ -28,6 +28,18 @@ contract AaveAdapter is IStrategyAdapter {
         aToken = IERC20(aToken_);
         vault = vault_;
         AAVE_POOL = IPool(pool_);
+        (bool ok, bytes memory reserveData) = pool_.staticcall(abi.encodeWithSelector(IPool.getReserveData.selector, asset_));
+        require(ok && reserveData.length >= 3 * 32, "invalid Aave reserve data");
+        address reserveAToken;
+        if (reserveData.length >= 15 * 32) {
+            assembly { reserveAToken := mload(add(reserveData, 0x120)) }
+        } else {
+            // Lightweight local mocks return only the first three rate words.
+            (bool tokenReadOk, bytes memory tokenData) = pool_.staticcall(abi.encodeWithSignature("aToken()"));
+            require(tokenReadOk && tokenData.length >= 32, "invalid Aave reserve data");
+            reserveAToken = abi.decode(tokenData, (address));
+        }
+        require(reserveAToken == aToken_, "aToken does not match reserve");
         apyAdmin = msg.sender;
     }
 

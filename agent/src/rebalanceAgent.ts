@@ -2,7 +2,6 @@ import { ethers } from "ethers";
 import "dotenv/config";
 import * as fs from "fs";
 import * as path from "path";
-import { createServer } from "node:http";
 import { VAULT_ABI, ADAPTER_ABI } from "./abi";
 import { assessRebalanceRisk, RiskAssessment } from "./riskAssessor";
 import { APYSnapshot, hasPersistentOutperformance, StrategyName } from "./tradeSignal";
@@ -28,33 +27,44 @@ interface CycleResult {
   error?: string;
 }
 
-function appendLog(entry: CycleResult) {
+async function appendLog(entry: CycleResult) {
   fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
   fs.appendFileSync(LOG_PATH, JSON.stringify(entry) + "\n");
-}
 
-function startActivityServer() {
-  const port = Number(process.env.PORT ?? process.env.AGENT_ACTIVITY_PORT ?? 8787);
-  const allowedOrigin = process.env.AGENT_ACTIVITY_ORIGIN;
-  const server = createServer((req, res) => {
-    if (req.url !== "/activity" || req.method !== "GET") {
-      res.writeHead(404).end();
-      return;
-    }
-    if (allowedOrigin && req.headers.origin === allowedOrigin) res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.setHeader("Cache-Control", "no-store");
-    try {
-      const rows = fs.existsSync(LOG_PATH)
-        ? fs.readFileSync(LOG_PATH, "utf8").split("\n").filter(Boolean).slice(-30).map((line) => JSON.parse(line))
-        : [];
-      res.writeHead(200).end(JSON.stringify(rows));
-    } catch {
-      res.writeHead(500).end(JSON.stringify({ error: "activity log unavailable" }));
-    }
-  });
-  server.listen(port, "0.0.0.0", () => console.log(`Agent activity API listening on :${port}/activity`));
-  return server;
+  const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, "");
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) return;
+  const numeric = (value: string | undefined) => value && /^\d+$/.test(value) ? value : null;
+  try {
+    const response = await fetch(`${supabaseUrl}/rest/v1/agent_activity`, {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
+        event_timestamp: entry.timestamp,
+        chain_id: 11155111,
+        vault_address: process.env.VAULT_ADDRESS,
+        active_strategy: entry.activeStrategy,
+        aave_rate_bps: numeric(entry.aaveAPY),
+        compound_rate_bps: numeric(entry.compoundAPY),
+        aave_incentive_bps: numeric(entry.aaveIncentiveAPY) ?? "0",
+        compound_incentive_bps: numeric(entry.compoundIncentiveAPY) ?? "0",
+        decision: entry.decision,
+        tx_hash: entry.txHash ?? null,
+        tx_status: entry.txStatus ?? null,
+        error: entry.error ?? null,
+        llm_assessment: entry.llmAssessment ?? null,
+      }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) console.error(`Supabase insert failed (${response.status})`);
+  } catch {
+    console.error("Supabase insert failed (network error); local decision log retained");
+  }
 }
 
 function safeErrorCode(err: unknown): string {
@@ -152,7 +162,7 @@ async function runOnce(
       console.log(`[${timestamp}] Decision: HOLD`);
     }
 
-    appendLog(result);
+    await appendLog(result);
     return result;
   } catch (err: any) {
     const errorResult: CycleResult = {
@@ -164,7 +174,7 @@ async function runOnce(
       error: `cycle failed (${safeErrorCode(err)})`,
     };
     console.error(`[${timestamp}] Cycle failed (${safeErrorCode(err)})`);
-    appendLog(errorResult);
+    await appendLog(errorResult);
     return errorResult;
   }
 }
@@ -181,6 +191,9 @@ async function main() {
   }
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("Missing GEMINI_API_KEY in .env");
+  }
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    throw new Error("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
   }
   if (!Number.isSafeInteger(POLL_INTERVAL_MS) || POLL_INTERVAL_MS <= 0) {
     throw new Error("POLL_INTERVAL_MS must be a positive integer");
@@ -202,7 +215,6 @@ async function main() {
 
   console.log(`Agent wallet: ${agentWallet.address}`);
   console.log(`Polling every ${POLL_INTERVAL_MS / 1000}s. Logs: ${LOG_PATH}`);
-  startActivityServer();
 
   const history: APYSnapshot[] = [];
   let running = false;

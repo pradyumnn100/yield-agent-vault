@@ -9,8 +9,8 @@ import {MockAavePool} from "./mocks/MockAavePool.sol";
 import {MockCompoundPool} from "./mocks/MockCompoundPool.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-contract MockDAI is ERC20 {
-    constructor() ERC20("Mock DAI", "mDAI") {
+contract MockAsset is ERC20 {
+    constructor() ERC20("Mock Asset", "mASSET") {
         _mint(msg.sender, 1_000_000e18);
     }
 }
@@ -21,17 +21,17 @@ contract VaultRebalanceTest is Test {
     CompoundAdapter compoundAdapter;
     MockAavePool aavePool;
     MockCompoundPool compoundPool;
-    MockDAI dai;
+    MockAsset asset;
     address user = address(0xBEEF);
 
     function setUp() public {
-        dai = new MockDAI();
-        aavePool = new MockAavePool(address(dai));
-        compoundPool = new MockCompoundPool(address(dai));
+        asset = new MockAsset();
+        aavePool = new MockAavePool(address(asset));
+        compoundPool = new MockCompoundPool(address(asset));
 
-        vault = new Vault(dai, "Yield Vault DAI", "yvDAI", address(0));
-        aaveAdapter = new AaveAdapter(address(dai), address(aavePool.aToken()), address(vault), address(aavePool));
-        compoundAdapter = new CompoundAdapter(address(dai), address(compoundPool), address(vault));
+        vault = new Vault(asset, "Yield Vault ETH", "yvETH", address(0));
+        aaveAdapter = new AaveAdapter(address(asset), address(aavePool.aToken()), address(vault), address(aavePool));
+        compoundAdapter = new CompoundAdapter(address(asset), address(compoundPool), address(vault));
 
         vault.setStrategy(address(aaveAdapter));
         vault.grantRole(vault.AGENT_ROLE(), address(this));
@@ -39,18 +39,18 @@ contract VaultRebalanceTest is Test {
         vm.warp(block.timestamp + vault.STRATEGY_TIMELOCK() + 1);
         vault.approveStrategy(address(compoundAdapter));
 
-        dai.transfer(user, 1_000e18);
+        asset.transfer(user, 1_000e18);
     }
 
     function testRebalanceMovesFundsBetweenStrategies() public {
         vm.startPrank(user);
-        dai.approve(address(vault), 100e18);
+        asset.approve(address(vault), 100e18);
         vault.deposit(100e18, user);
         vm.stopPrank();
 
         assertEq(aaveAdapter.totalDeposited(), 100e18);
         assertEq(compoundAdapter.totalDeposited(), 0);
-        dai.transfer(address(vault), 10e18);
+        asset.transfer(address(vault), 10e18);
         console.log("Before rebalance - Aave:", aaveAdapter.totalDeposited());
 
         vault.rebalance(address(compoundAdapter));
@@ -65,14 +65,14 @@ contract VaultRebalanceTest is Test {
         vault.redeem(vault.balanceOf(user), user, user);
         vm.stopPrank();
 
-        assertEq(dai.balanceOf(user), 1_010e18 - 1);
-        console.log("User balance after withdraw:", dai.balanceOf(user));
+        assertEq(asset.balanceOf(user), 1_010e18 - 1);
+        console.log("User balance after withdraw:", asset.balanceOf(user));
     }
 
     function testCannotApproveStrategyBeforeTimelock() public {
-        MockAavePool otherPool = new MockAavePool(address(dai));
+        MockAavePool otherPool = new MockAavePool(address(asset));
         AaveAdapter pendingAdapter =
-            new AaveAdapter(address(dai), address(otherPool.aToken()), address(vault), address(otherPool));
+            new AaveAdapter(address(asset), address(otherPool.aToken()), address(vault), address(otherPool));
         vault.proposeStrategy(address(pendingAdapter));
 
         vm.expectRevert("timelock not elapsed");
@@ -85,18 +85,19 @@ contract VaultRebalanceTest is Test {
     }
 
     function testCannotProposeStrategyForDifferentAsset() public {
-        MockDAI otherAsset = new MockDAI();
-        CompoundAdapter wrongAssetAdapter =
-            new CompoundAdapter(address(otherAsset), address(compoundPool), address(vault));
+        MockAsset otherAsset = new MockAsset();
+        MockAavePool otherPool = new MockAavePool(address(otherAsset));
+        AaveAdapter wrongAssetAdapter =
+            new AaveAdapter(address(otherAsset), address(otherPool.aToken()), address(vault), address(otherPool));
 
         vm.expectRevert("strategy asset mismatch");
         vault.proposeStrategy(address(wrongAssetAdapter));
     }
 
     function testCannotProposeStrategyBoundToDifferentVault() public {
-        Vault otherVault = new Vault(dai, "Other Vault", "ovDAI", address(0));
+        Vault otherVault = new Vault(asset, "Other Vault", "ovETH", address(0));
         AaveAdapter wrongVaultAdapter =
-            new AaveAdapter(address(dai), address(aavePool.aToken()), address(otherVault), address(aavePool));
+            new AaveAdapter(address(asset), address(aavePool.aToken()), address(otherVault), address(aavePool));
 
         vm.expectRevert("strategy vault mismatch");
         vault.proposeStrategy(address(wrongVaultAdapter));
@@ -104,7 +105,7 @@ contract VaultRebalanceTest is Test {
 
     function testCannotBootstrapStrategyAfterSharesExist() public {
         vm.startPrank(user);
-        dai.approve(address(vault), 1e18);
+        asset.approve(address(vault), 1e18);
         vault.deposit(1e18, user);
         vm.stopPrank();
 
@@ -129,7 +130,7 @@ contract VaultRebalanceTest is Test {
     function testDepositCapLimitsMaximumDeposit() public {
         vault.setSafetyParameters(150e18, type(uint256).max, 0, 100);
         vm.startPrank(user);
-        dai.approve(address(vault), 100e18);
+        asset.approve(address(vault), 100e18);
         vault.deposit(100e18, user);
         vm.stopPrank();
         assertEq(vault.maxDeposit(user), 50e18);
@@ -141,7 +142,7 @@ contract VaultRebalanceTest is Test {
     function testPauseRoleStopsDepositsAndCanResume() public {
         vault.pause();
         vm.startPrank(user);
-        dai.approve(address(vault), 1e18);
+        asset.approve(address(vault), 1e18);
         vm.expectRevert();
         vault.deposit(1e18, user);
         vm.stopPrank();
@@ -153,7 +154,7 @@ contract VaultRebalanceTest is Test {
 
     function testPausedVaultStillAllowsShareholdersToExit() public {
         vm.startPrank(user);
-        dai.approve(address(vault), 1e18);
+        asset.approve(address(vault), 1e18);
         vault.deposit(1e18, user);
         vm.stopPrank();
 
@@ -161,12 +162,12 @@ contract VaultRebalanceTest is Test {
         uint256 shares = vault.balanceOf(user);
         vm.prank(user);
         vault.redeem(shares, user, user);
-        assertEq(dai.balanceOf(user), 1_000e18);
+        assertEq(asset.balanceOf(user), 1_000e18);
     }
 
     function testRebalanceAmountLimitAndCooldown() public {
         vm.startPrank(user);
-        dai.approve(address(vault), 100e18);
+        asset.approve(address(vault), 100e18);
         vault.deposit(100e18, user);
         vm.stopPrank();
         vault.setSafetyParameters(0, 99e18, 1 hours, 100);
@@ -180,7 +181,7 @@ contract VaultRebalanceTest is Test {
 
     function testRebalanceRevertsWhenAdapterReturnsLessThanRequested() public {
         vm.startPrank(user);
-        dai.approve(address(vault), 100e18);
+        asset.approve(address(vault), 100e18);
         vault.deposit(100e18, user);
         vm.stopPrank();
         aavePool.setWithdrawalFee(100);
@@ -193,20 +194,20 @@ contract VaultRebalanceTest is Test {
         vault.setFeeCollector(collector);
         vault.setPerformanceFee(1_000);
         vm.startPrank(user);
-        dai.approve(address(vault), 100e18);
+        asset.approve(address(vault), 100e18);
         vault.deposit(100e18, user);
         vm.stopPrank();
 
         aavePool.aToken().mint(address(aaveAdapter), 20e18);
         vault.harvestPerformanceFee();
-        assertEq(dai.balanceOf(collector), 2e18);
+        assertEq(asset.balanceOf(collector), 2e18);
         assertEq(vault.totalAssets(), 118e18);
         uint256 mark = vault.highWaterMarkPerShare();
 
         aavePool.aToken().burn(address(aaveAdapter), 10e18);
         aavePool.aToken().mint(address(aaveAdapter), 10e18);
         vault.harvestPerformanceFee();
-        assertEq(dai.balanceOf(collector), 2e18);
+        assertEq(asset.balanceOf(collector), 2e18);
         assertEq(vault.highWaterMarkPerShare(), mark);
     }
 

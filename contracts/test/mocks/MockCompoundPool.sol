@@ -34,4 +34,5 @@ contract MockCompoundPool {
 
     function getUtilization() external view returns (uint256) { return utilization; }
     function getSupplyRate(uint256) external view returns (uint64) { return supplyRatePerSecond; }
+    function baseToken() external view returns (address) { return address(asset); }
 }
